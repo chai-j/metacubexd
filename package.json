@@ -12,6 +12,8 @@
     "build:ui": "pnpm --filter @metacubexd/ui generate",
     "generate": "pnpm build:ui && rm -rf .output && cp -r packages/ui/.output .output",
     "build:server": "pnpm --filter @metacubexd/server... build",
+    "build:hosted": "pnpm build:ui && pnpm --filter @metacubexd/server build",
+    "hosted": "node scripts/hosted.mjs",
     "build:desktop": "pnpm --filter @metacubexd/desktop... build",
     "build": "pnpm build:ui && pnpm build:server",
     "typecheck": "pnpm -r typecheck",

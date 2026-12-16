@@ -3,7 +3,12 @@ import { createError, defineEventHandler, getQuery, getRequestHeader } from 'h3'
 import { serverEnv } from '../lib/supervisor'
 
 const CONTROL_PREFIX = '/api/control'
-const PUBLIC_CONTROL_PATHS = new Set([`${CONTROL_PREFIX}/health`])
+const PUBLIC_CONTROL_PATHS = new Set([
+  `${CONTROL_PREFIX}/health`,
+  // Hosted companion: mihomo fetches converted subscriptions from this URL
+  // without an Authorization header (the URL itself is loopback-bound).
+  `${CONTROL_PREFIX}/hosted/subscriptions/convert`,
+])
 
 export interface AuthInput {
   path: string

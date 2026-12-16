@@ -62,6 +62,7 @@ export type ControlFeature =
   | 'runtime-config'
   | 'config-sections'
   | 'visual-config-editor'
+  | 'config-mutations'
   | 'tun'
 
 export interface ProfileEditorSnapshot {
@@ -152,13 +153,15 @@ export interface BackupScheduleStatus {
   history: string[]
 }
 
-export type BackupScheduleInput = { enabled: false } | {
-  enabled: true
-  intervalHours: number
-  retention: number
-  webdav: WebdavCredentials
-  uiSettings?: unknown
-}
+export type BackupScheduleInput =
+  | { enabled: false }
+  | {
+      enabled: true
+      intervalHours: number
+      retention: number
+      webdav: WebdavCredentials
+      uiSettings?: unknown
+    }
 
 export interface WebdavBackupResult {
   ok: boolean

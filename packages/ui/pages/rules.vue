@@ -21,6 +21,9 @@ import { useVirtualizer } from '@tanstack/vue-virtual'
 import { matchSorter } from 'match-sorter'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import AddRuleProviderModal from '~/components/rules/AddRuleProviderModal.vue'
+import EditRuleProviderPayloadModal from '~/components/rules/EditRuleProviderPayloadModal.vue'
+import { useHostedConfig } from '~/composables/useHostedConfig'
 import {
   useRuleProvidersQuery,
   useRulesQuery,
@@ -35,6 +38,11 @@ import {
   getRuleFacets,
   sortRulesByOrderingType,
 } from '~/utils'
+import {
+  controlErrorData,
+  controlErrorMessage,
+  controlErrorStatus,
+} from '~/utils/controlError'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -53,8 +61,16 @@ const {
   isLoading: isLoadingRules,
   refetch: refetchRules,
 } = useRulesQuery()
-const { data: ruleProviders = ref([]), isLoading: isLoadingProviders } =
-  useRuleProvidersQuery()
+const {
+  data: ruleProviders = ref([]),
+  isLoading: isLoadingProviders,
+  refetch: refetchRuleProviders,
+} = useRuleProvidersQuery()
+const hostedConfig = useHostedConfig()
+const addRuleProviderModal = ref<{ open: () => void }>()
+const editRuleProviderPayloadModal = ref<{
+  open: (options: { name: string; behavior: string; payload: string[] }) => void
+}>()
 const updateProviderMutation = useUpdateRuleProviderMutation()
 const toggleRuleDisabledMutation = useToggleRuleDisabledMutation()
 
@@ -184,6 +200,79 @@ async function onUpdateAllProvider() {
       updateProviderMutation.mutateAsync(provider.name),
     ),
   )
+}
+
+async function refreshRuleProviderData() {
+  await Promise.all([refetchRules(), refetchRuleProviders()])
+}
+
+function onRuleProviderSaved() {
+  void refreshRuleProviderData()
+}
+
+function openAddRuleProvider() {
+  addRuleProviderModal.value?.open()
+}
+
+async function onEditRuleProviderPayload(name: string) {
+  try {
+    const routing = await hostedConfig.getRouting()
+    const provider = routing.ruleProviders[name]
+    if (!provider || provider.type !== 'inline') {
+      toast.error(t('editRuleProviderPayloadUnavailable'))
+      return
+    }
+    const rawPayload = provider.payload
+    const payload = Array.isArray(rawPayload)
+      ? rawPayload.map((item) => String(item))
+      : []
+    editRuleProviderPayloadModal.value?.open({
+      name,
+      behavior: String(provider.behavior ?? 'classical'),
+      payload,
+    })
+  } catch (error) {
+    toast.error(t('editRuleProviderPayloadLoadFailed'), {
+      description: controlErrorMessage(error),
+    })
+  }
+}
+
+async function onDeleteRuleProvider(name: string) {
+  if (!confirm(t('deleteRuleProviderConfirm', { name }))) return
+  try {
+    let result: { name: string; removedRules: number; rules: string[] }
+    try {
+      result = await hostedConfig.deleteRuleProvider(name, false)
+    } catch (error) {
+      const data = controlErrorData(error)
+      if (
+        controlErrorStatus(error) === 409 &&
+        data?.code === 'rule-provider-in-use'
+      ) {
+        const count = Number(data.count ?? 0)
+        if (!confirm(t('deleteRuleProviderInUseConfirm', { name, count }))) {
+          return
+        }
+        result = await hostedConfig.deleteRuleProvider(name, true)
+      } else {
+        throw error
+      }
+    }
+    toast.success(
+      result.removedRules > 0
+        ? t('ruleProviderDeletedWithRules', {
+            name,
+            count: result.removedRules,
+          })
+        : t('ruleProviderDeleted', { name }),
+    )
+    await refreshRuleProviderData()
+  } catch (error) {
+    toast.error(t('ruleProviderDeleteFailed'), {
+      description: controlErrorMessage(error),
+    })
+  }
 }
 
 const isLoading = computed(
@@ -345,11 +434,23 @@ async function openFullEditor() {
 
           <Button
             v-if="activeTab === 'rules' && ruleEditor.available.value"
-            class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border border-primary/20 bg-primary/10 text-primary transition-all duration-200 hover:bg-primary/20"
+            class="flex h-9 items-center justify-center gap-1.5 rounded-[0.625rem] border border-primary/20 bg-primary/10 px-3 text-primary transition-all duration-200 hover:bg-primary/20"
             :title="t('editRules')"
             @click="openRuleEditor"
           >
             <IconEdit :size="16" />
+            <span class="hidden text-sm font-medium sm:inline">
+              {{ t('editRules') }}
+            </span>
+          </Button>
+
+          <Button
+            v-if="activeTab === 'ruleProviders' && hostedConfig.available.value"
+            class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border border-primary/20 bg-primary/10 text-primary transition-all duration-200 hover:bg-primary/20"
+            :title="t('addRuleProvider')"
+            @click="openAddRuleProvider"
+          >
+            <IconPlus :size="18" />
           </Button>
 
           <Button
@@ -654,6 +755,22 @@ async function openFullEditor() {
                       {{ item.data.ruleCount }}
                     </div>
                     <Button
+                      v-if="hostedConfig.available.value"
+                      class="flex h-7 w-7 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/5 transition-all duration-200 hover:border-primary/30 hover:bg-primary/15 hover:text-primary"
+                      :title="t('editRuleProviderPayload')"
+                      @click="onEditRuleProviderPayload(item.data.name)"
+                    >
+                      <IconEdit :size="15" />
+                    </Button>
+                    <Button
+                      v-if="hostedConfig.available.value"
+                      class="flex h-7 w-7 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/5 transition-all duration-200 hover:border-error/30 hover:bg-error/15 hover:text-error"
+                      :title="t('deleteRuleProvider')"
+                      @click="onDeleteRuleProvider(item.data.name)"
+                    >
+                      <IconTrash :size="15" />
+                    </Button>
+                    <Button
                       class="flex h-7 w-7 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/5 transition-all duration-200 hover:border-primary/30 hover:bg-primary/15 hover:text-primary"
                       :disabled="isUpdating(item.data.name)"
                       @click="onUpdateProvider(item.data.name)"
@@ -848,6 +965,17 @@ async function openFullEditor() {
         </Button>
       </template>
     </Modal>
+
+    <AddRuleProviderModal
+      v-if="hostedConfig.available.value"
+      ref="addRuleProviderModal"
+      @saved="onRuleProviderSaved"
+    />
+    <EditRuleProviderPayloadModal
+      v-if="hostedConfig.available.value"
+      ref="editRuleProviderPayloadModal"
+      @saved="onRuleProviderSaved"
+    />
   </div>
 </template>
 

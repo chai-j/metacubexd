@@ -13,6 +13,7 @@ import {
   IconChevronsUp,
   IconEdit,
   IconGlobe,
+  IconPlus,
   IconReload,
   IconSearch,
   IconSettings,
@@ -20,6 +21,7 @@ import {
 } from '@tabler/icons-vue'
 import Button from '~/components/Button.vue'
 import ConnectivityBoard from '~/components/ConnectivityBoard.vue'
+import AddProxyProviderModal from '~/components/proxies/AddProxyProviderModal.vue'
 import ProviderProxyNodes from '~/components/proxies/ProviderProxyNodes.vue'
 import ProxyGroupActions from '~/components/proxies/ProxyGroupActions.vue'
 import ProxyGroupSearch from '~/components/proxies/ProxyGroupSearch.vue'
@@ -27,6 +29,7 @@ import ProxyGroupTitle from '~/components/proxies/ProxyGroupTitle.vue'
 import ProxyNodes from '~/components/proxies/ProxyNodes.vue'
 import ProxyProviderTitle from '~/components/proxies/ProxyProviderTitle.vue'
 import { useBatchLatencyTest } from '~/composables/useBatchLatencyTest'
+import { useHostedConfig } from '~/composables/useHostedConfig'
 import {
   MOBILE_NAV_RESELECT_EVENT,
   PROXIES_DISPLAY_MODE,
@@ -44,8 +47,10 @@ const { t } = useI18n()
 useHead({ title: computed(() => t('proxies')) })
 const proxiesStore = useProxiesStore()
 const configStore = useConfigStore()
+const hostedConfig = useHostedConfig()
 const nodeRecommendationStore = useNodeRecommendationStore()
 const { hasFeature } = useControlInfo()
+const addProxyProviderModal = ref<{ open: () => void }>()
 
 // Batch latency test
 const {
@@ -151,6 +156,11 @@ function onMobileNavReselect(event: Event) {
 
 async function onProxyConfigSaved() {
   await proxiesStore.fetchProxies()
+}
+
+async function onProxyProviderAdded(name: string) {
+  await proxiesStore.fetchProxies()
+  await proxiesStore.updateProviderByProviderName(name)
 }
 
 watch([activeTab, () => configStore.proxiesDisplayMode], () => {
@@ -447,6 +457,16 @@ const isMasterMode = computed(
             {{ nodeRecommendationStore.batchTestProgress.current }}
           </span>
         </div>
+
+        <!-- Add Provider Button (hosted companion only) -->
+        <Button
+          v-if="activeTab === 'proxyProviders' && hostedConfig.available.value"
+          class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border border-primary/20 bg-primary/10 text-primary transition-all duration-200 hover:bg-primary/20"
+          :title="t('addProxyProvider')"
+          @click="addProxyProviderModal?.open()"
+        >
+          <IconPlus :size="18" />
+        </Button>
 
         <!-- Health-check All Providers Button -->
         <Button
@@ -1009,6 +1029,11 @@ const isMasterMode = computed(
     </Modal>
 
     <ProxyConfigEditor ref="proxyConfigEditor" @saved="onProxyConfigSaved" />
+    <AddProxyProviderModal
+      v-if="hostedConfig.available.value"
+      ref="addProxyProviderModal"
+      @added="onProxyProviderAdded"
+    />
   </div>
 </template>
 

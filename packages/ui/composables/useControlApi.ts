@@ -34,6 +34,50 @@ export interface ControlConfig {
   token?: string
 }
 
+export interface HostedProxySummary {
+  name: string
+  type: string
+  server: string
+  port: number
+}
+
+export interface HostedProxyProviderPreview {
+  kind: 'protocol' | 'subscription'
+  format: string
+  proxies: HostedProxySummary[]
+  errors: Array<{ line: number; input: string; message: string }>
+  suggestedName?: string
+  total: number
+}
+
+export interface HostedRoutingState {
+  rules: string[]
+  ruleProviders: Record<string, Record<string, unknown>>
+  proxyProviders: string[]
+}
+
+export interface HostedProxyProviderInput {
+  kind: 'protocol' | 'subscription'
+  input: string
+  name: string
+  proxy?: string
+  interval?: number
+  prefix?: string
+}
+
+export interface HostedRuleProviderInput {
+  type: 'http' | 'file' | 'inline'
+  behavior: 'classical' | 'domain' | 'ipcidr'
+  format?: string
+  url?: string
+  path?: string
+  interval?: number
+  proxy?: string
+  payload?: string[]
+}
+
+export type HostedRulePosition = 'top' | 'before-match' | 'bottom'
+
 export function resolveControlConfig(): ControlConfig {
   const w = typeof window !== 'undefined' ? window : undefined
   const bridge = w?.metacubexd?.control
@@ -41,10 +85,15 @@ export function resolveControlConfig(): ControlConfig {
     return { base: stripTrailingSlash(bridge.base), token: bridge.token }
   }
   const origin = w?.location?.origin ? w.location.origin : ''
-  // All-in-One Server: the dashboard is served same-origin with the agent,
-  // and the server injects CONTROL_TOKEN into config.js so control unlocks
-  // automatically (#2074). Plain static deploys leave controlToken undefined.
-  const token = w?.__METACUBEXD_CONFIG__?.controlToken || undefined
+  const runtime = w?.__METACUBEXD_CONFIG__
+  const token = runtime?.controlToken || undefined
+  // A static dashboard deployed on mihomo's port can still reach a separate
+  // local companion process when config.js supplies an explicit controlBase.
+  if (runtime?.controlBase) {
+    return { base: stripTrailingSlash(runtime.controlBase), token }
+  }
+  // All-in-One Server / hosted companion: the dashboard is served same-origin
+  // with the control API, and config.js injects the token (#2074).
   return { base: `${stripTrailingSlash(origin)}/api/control`, token }
 }
 
@@ -82,6 +131,68 @@ export function useControlApi() {
       token ? `${base}/kernel/logs?token=${token}` : `${base}/kernel/logs`,
 
     listProfiles: () => client.get('profiles').json<ProfileMeta[]>(),
+    // Hosted companion config mutations (capability-gated 'config-mutations').
+    getHostedRouting: () =>
+      client.get('hosted/routing').json<HostedRoutingState>(),
+    previewHostedProxyProvider: (body: {
+      kind: 'protocol' | 'subscription'
+      input: string
+    }) =>
+      client
+        .post('hosted/proxy-providers/preview', {
+          json: body,
+          timeout: 35_000,
+        })
+        .json<HostedProxyProviderPreview>(),
+    addHostedProxyProvider: (body: HostedProxyProviderInput) =>
+      client
+        .post('hosted/proxy-providers', {
+          json: body,
+          timeout: 45_000,
+        })
+        .json<{
+          name: string
+          provider: Record<string, unknown>
+          proxyCount: number
+          providerFile?: string
+        }>(),
+    addHostedRule: (body: { rule: string; position?: HostedRulePosition }) =>
+      client
+        .post('hosted/rules', { json: body, timeout: 45_000 })
+        .json<{ rules: string[] }>(),
+    setHostedRuleOrder: (rules: string[]) =>
+      client
+        .put('hosted/rules/order', { json: { rules }, timeout: 45_000 })
+        .json<{ rules: string[] }>(),
+    addHostedRuleProvider: (body: {
+      name: string
+      provider: HostedRuleProviderInput
+      rulePolicy?: string
+      position?: HostedRulePosition
+    }) =>
+      client
+        .post('hosted/rule-providers', { json: body, timeout: 45_000 })
+        .json<{
+          name: string
+          provider: Record<string, unknown>
+          rules: string[]
+        }>(),
+    updateHostedRuleProviderPayload: (name: string, payload: string[]) =>
+      client
+        .patch(`hosted/rule-providers/${encodeURIComponent(name)}`, {
+          json: { payload },
+          timeout: 45_000,
+        })
+        .json<{ name: string; provider: Record<string, unknown> }>(),
+    deleteHostedRuleProvider: (name: string, removeReferencingRules = false) =>
+      client
+        .delete(`hosted/rule-providers/${encodeURIComponent(name)}`, {
+          ...(removeReferencingRules
+            ? { searchParams: { removeRules: '1' } }
+            : {}),
+          timeout: 45_000,
+        })
+        .json<{ name: string; removedRules: number; rules: string[] }>(),
     // `type: 'merge'` mints a YAML overlay profile (composed onto the active
     // base); `type: 'script'` mints a JS transform run after merges; omitting
     // type defaults to a plain local profile (SHARED CONTRACTS).

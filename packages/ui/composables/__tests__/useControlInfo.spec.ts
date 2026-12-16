@@ -63,4 +63,21 @@ describe('composables/useControlInfo', () => {
     await vi.waitUntil(() => useControlInfo().ready.value)
     expect(getInfo).toHaveBeenCalledTimes(1)
   })
+
+  it('exposes features from a hosted companion even though hasAgent is false', async () => {
+    getInfo.mockResolvedValue({
+      hasAgent: false,
+      version: '1.280.2-hosted',
+      platform: { os: 'darwin', arch: 'arm64' },
+      kernel: { bundled: false, path: '/etc/mihomo/config.yaml' },
+      features: ['visual-config-editor', 'config-mutations'],
+    })
+    const useControlInfo = await freshUseControlInfo()
+    const { hasAgent, hasFeature, ready } = useControlInfo()
+    await vi.waitUntil(() => ready.value)
+    expect(hasAgent.value).toBe(false)
+    expect(hasFeature('visual-config-editor')).toBe(true)
+    expect(hasFeature('config-mutations')).toBe(true)
+    expect(hasFeature('kernel-control')).toBe(false)
+  })
 })

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@metacubexd/agent": "workspace:*",
+    "@metacubexd/companion": "workspace:*",
     "h3": "catalog:",
     "nitropack": "catalog:"
   },

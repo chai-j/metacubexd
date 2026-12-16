@@ -1,11 +1,37 @@
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineNitroConfig } from 'nitropack/config'
 
 // UI_DIST overrides the bundled static dashboard at runtime (set in Docker).
 // Dev fallback resolves the sibling packages/ui generate output.
-const uiDist =
+const rawUiDist =
   process.env.UI_DIST ||
   fileURLToPath(new URL('../../packages/ui/.output/public', import.meta.url))
+
+/**
+ * Nitro serves files from publicAssets before route handlers. The static
+ * dashboard ships a build-time config.js, which would shadow the dynamic
+ * `/config.js` route that injects the runtime control token/backend URL.
+ * Copy the UI output without that one file so the route can handle it, while
+ * static deployments (which consume packages/ui/.output/public directly) keep
+ * their original config.js.
+ */
+function prepareUiDist(source: string): string {
+  if (!existsSync(join(source, 'config.js'))) return source
+  const target = fileURLToPath(
+    new URL('./node_modules/.cache/mcxd-ui-public', import.meta.url),
+  )
+  rmSync(target, { recursive: true, force: true })
+  mkdirSync(target, { recursive: true })
+  for (const entry of readdirSync(source)) {
+    if (entry === 'config.js') continue
+    cpSync(join(source, entry), join(target, entry), { recursive: true })
+  }
+  return target
+}
+
+const uiDist = prepareUiDist(rawUiDist)
 
 export default defineNitroConfig({
   preset: 'node-server',

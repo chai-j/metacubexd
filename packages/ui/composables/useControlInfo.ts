@@ -33,7 +33,6 @@ function probe() {
 
 export function useControlInfo() {
   probe()
-  const hasFeature = (f: ControlFeature) =>
-    hasAgent.value && features.value.includes(f)
+  const hasFeature = (f: ControlFeature) => features.value.includes(f)
   return { hasAgent, features, info, ready, hasFeature }
 }

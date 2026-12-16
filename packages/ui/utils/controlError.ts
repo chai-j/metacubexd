@@ -37,3 +37,27 @@ export function controlErrorMessage(error: unknown): string {
 
   return error instanceof Error ? error.message : String(error)
 }
+
+export function controlErrorStatus(error: unknown): number | undefined {
+  if (!isRecord(error)) return undefined
+  const response = error.response
+  if (isRecord(response) && typeof response.status === 'number') {
+    return response.status
+  }
+  const data = error.data
+  if (typeof data === 'number') return data
+  if (isRecord(data)) {
+    if (typeof data.statusCode === 'number') return data.statusCode
+    if (typeof data.status === 'number') return data.status
+  }
+  return undefined
+}
+
+/** H3 error payload (`{ data: { error, code, count, ... } }`). */
+export function controlErrorData(error: unknown): UnknownRecord | undefined {
+  if (!isRecord(error)) return undefined
+  const responseData = error.data
+  if (!isRecord(responseData)) return undefined
+  if (isRecord(responseData.data)) return responseData.data
+  return responseData
+}

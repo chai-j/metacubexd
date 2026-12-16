@@ -1,3 +1,12 @@
+import { randomBytes } from 'node:crypto'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createAgent } from '@metacubexd/agent'
 
@@ -12,6 +21,16 @@ export interface ServerEnv {
   clashSecret: string
   githubToken: string
   defaultBackendURL: string
+  /**
+   * Hosted companion mode: when set, the server serves the dashboard and the
+   * config-mutation API for an existing mihomo config file instead of spawning
+   * a Bundled Kernel.
+   */
+  hostedConfigPath: string
+  hostedHomeDir: string
+  hostedApiUrl: string
+  hostedPublicBaseUrl: string
+  hostedBackupDir: string
 }
 
 function int(value: string | undefined, fallback: number): number {
@@ -19,18 +38,56 @@ function int(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) ? n : fallback
 }
 
+let generatedHostedToken = ''
+
+function hostedToken(): string {
+  if (generatedHostedToken) return generatedHostedToken
+  // Persist the auto-generated token so separate Nitro chunks/restarts agree
+  // on the same value (config.js injects it; middleware and the hosted router
+  // validate it). The file is private to the current user.
+  const dataDir =
+    process.env.COMPANION_DATA_DIR?.trim() ||
+    join(homedir(), '.config', 'metacubexd-companion')
+  const tokenFile = join(dataDir, 'token')
+  try {
+    if (existsSync(tokenFile)) {
+      const existing = readFileSync(tokenFile, 'utf8').trim()
+      if (existing) {
+        generatedHostedToken = existing
+        return generatedHostedToken
+      }
+    }
+    mkdirSync(dataDir, { recursive: true })
+    const token = randomBytes(24).toString('hex')
+    writeFileSync(tokenFile, token, { mode: 0o600 })
+    chmodSync(tokenFile, 0o600)
+    generatedHostedToken = token
+    return token
+  } catch {
+    generatedHostedToken = randomBytes(24).toString('hex')
+    return generatedHostedToken
+  }
+}
+
 /** Read process.env into a typed ServerEnv with documented defaults. */
 export function serverEnv(): ServerEnv {
+  const hostedConfigPath = process.env.MIHOMO_CONFIG?.trim() ?? ''
+  const explicitToken = process.env.CONTROL_TOKEN ?? ''
   return {
     controlPort: int(process.env.CONTROL_PORT, 8080),
     clashApiPort: int(process.env.CLASH_API_PORT, 9090),
     mixedPort: int(process.env.MIXED_PORT, 7890),
     dataDir: process.env.DATA_DIR ?? '/data',
     mihomoBin: process.env.MIHOMO_BIN ?? '/usr/local/bin/mihomo',
-    controlToken: process.env.CONTROL_TOKEN ?? '',
+    controlToken: explicitToken || (hostedConfigPath ? hostedToken() : ''),
     clashSecret: process.env.CLASH_SECRET ?? '',
     githubToken: process.env.GITHUB_TOKEN ?? '',
     defaultBackendURL: process.env.DEFAULT_BACKEND_URL ?? '',
+    hostedConfigPath,
+    hostedHomeDir: process.env.MIHOMO_HOME?.trim() ?? '',
+    hostedApiUrl: process.env.MIHOMO_API_URL?.trim() ?? '',
+    hostedPublicBaseUrl: process.env.COMPANION_PUBLIC_URL?.trim() ?? '',
+    hostedBackupDir: process.env.COMPANION_BACKUP_DIR?.trim() ?? '',
   }
 }
 

@@ -64,6 +64,21 @@ describe('composables/useControlApi resolveControlConfig', () => {
       }),
     )
   })
+
+  it('honours a controlBase injected via config.js for a separate companion origin', () => {
+    ;(globalThis as any).window = {
+      location: { origin: 'http://127.0.0.1:9090' },
+      __METACUBEXD_CONFIG__: {
+        controlBase: 'http://127.0.0.1:8099/api/control/',
+        controlToken: 'test',
+      },
+    }
+    const cfg = resolveControlConfig()
+    expect(cfg).toEqual({
+      base: 'http://127.0.0.1:8099/api/control',
+      token: 'test',
+    })
+  })
 })
 
 describe('composables/useControlApi methods', () => {
@@ -72,13 +87,14 @@ describe('composables/useControlApi methods', () => {
   const get = vi.fn(() => ({ json, text }))
   const post = vi.fn(() => ({ json, text }))
   const put = vi.fn(() => ({ json, text }))
+  const patch = vi.fn(() => ({ json, text }))
   const del = vi.fn(() => ({ json, text }))
 
   beforeEach(() => {
     vi.clearAllMocks()
     json.mockResolvedValue({ ok: true })
     text.mockResolvedValue('a: 1')
-    ;(ky.create as any).mockReturnValue({ get, post, put, delete: del })
+    ;(ky.create as any).mockReturnValue({ get, post, put, patch, delete: del })
     ;(globalThis as any).window = {
       metacubexd: { control: { base: 'http://x/api/control', token: 't' } },
       location: { origin: 'file://' },
@@ -157,6 +173,67 @@ describe('composables/useControlApi methods', () => {
   it('recoverKernel() POSTs kernel/recover (#2109)', async () => {
     await useControlApi().recoverKernel()
     expect(post).toHaveBeenCalledWith('kernel/recover')
+  })
+
+  it('hosted config mutation methods call the companion routes', async () => {
+    const api = useControlApi()
+    await api.previewHostedProxyProvider({ kind: 'protocol', input: 'ss://x' })
+    expect(post).toHaveBeenCalledWith(
+      'hosted/proxy-providers/preview',
+      expect.objectContaining({
+        json: { kind: 'protocol', input: 'ss://x' },
+      }),
+    )
+    await api.addHostedProxyProvider({
+      kind: 'protocol',
+      input: 'ss://x',
+      name: 'mine',
+    })
+    expect(post).toHaveBeenCalledWith(
+      'hosted/proxy-providers',
+      expect.objectContaining({
+        json: { kind: 'protocol', input: 'ss://x', name: 'mine' },
+      }),
+    )
+    await api.addHostedRule({ rule: 'DOMAIN,a.test,DIRECT', position: 'top' })
+    expect(post).toHaveBeenCalledWith(
+      'hosted/rules',
+      expect.objectContaining({
+        json: { rule: 'DOMAIN,a.test,DIRECT', position: 'top' },
+      }),
+    )
+    await api.setHostedRuleOrder(['MATCH,DIRECT'])
+    expect(put).toHaveBeenCalledWith(
+      'hosted/rules/order',
+      expect.objectContaining({ json: { rules: ['MATCH,DIRECT'] } }),
+    )
+    await api.addHostedRuleProvider({
+      name: 'MyRules',
+      provider: {
+        type: 'inline',
+        behavior: 'classical',
+        payload: ['DOMAIN,a.test'],
+      },
+      rulePolicy: 'DIRECT',
+    })
+    expect(post).toHaveBeenCalledWith(
+      'hosted/rule-providers',
+      expect.objectContaining({
+        json: expect.objectContaining({ name: 'MyRules' }),
+      }),
+    )
+    await api.updateHostedRuleProviderPayload('MyRules', ['DOMAIN,b.test'])
+    expect(patch).toHaveBeenCalledWith(
+      'hosted/rule-providers/MyRules',
+      expect.objectContaining({ json: { payload: ['DOMAIN,b.test'] } }),
+    )
+    await api.deleteHostedRuleProvider('MyRules', true)
+    expect(del).toHaveBeenCalledWith(
+      'hosted/rule-providers/MyRules',
+      expect.objectContaining({ searchParams: { removeRules: '1' } }),
+    )
+    await api.getHostedRouting()
+    expect(get).toHaveBeenCalledWith('hosted/routing')
   })
 
   it('duplicateProfile() POSTs profiles/:id/duplicate', async () => {

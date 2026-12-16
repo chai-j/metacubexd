@@ -1,5 +1,5 @@
 import { defineNitroPlugin } from 'nitropack/runtime'
-import { getAgent } from '../lib/supervisor'
+import { getAgent, serverEnv } from '../lib/supervisor'
 
 // All-in-One Server: Nitro is otherwise lazy — the agent only acts on
 // /api/control requests — so without this the Bundled Kernel never spawns and
@@ -9,6 +9,19 @@ import { getAgent } from '../lib/supervisor'
 // server startup; the supervisor's crash watchdog and the dashboard's Start
 // action cover recovery.
 export default defineNitroPlugin((nitroApp) => {
+  if (serverEnv().hostedConfigPath) {
+    // The companion can write the config file and serves an auto-generated
+    // control token through /config.js, so default to loopback when the
+    // operator did not explicitly choose a bind address.
+    if (!process.env.HOST && !process.env.NITRO_HOST) {
+      process.env.HOST = '127.0.0.1'
+      process.env.NITRO_HOST = '127.0.0.1'
+    }
+    console.log(
+      `[hosted] managing existing mihomo config ${serverEnv().hostedConfigPath}; bundled kernel disabled`,
+    )
+    return
+  }
   const { supervisor, scheduler, backupScheduler } = getAgent()
   console.log('[kernel] starting bundled mihomo on boot…')
   supervisor

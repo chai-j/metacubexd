@@ -9,6 +9,7 @@ import {
   IconX,
 } from '@tabler/icons-vue'
 import byteSize from 'byte-size'
+import AddRuleFromConnectionModal from '~/components/connections/AddRuleFromConnectionModal.vue'
 import {
   connectionsToCSV,
   connectionsToJSON,
@@ -43,7 +44,14 @@ const reverseDns = useReverseDns()
 // Modals
 const settingsModal = ref<{ open: () => void; close: () => void }>()
 const detailsModal = ref<{ open: () => void; close: () => void }>()
+const addRuleModal = ref<{ open: (connection: Connection) => void }>()
 const selectedConnection = ref<Connection | null>(null)
+
+function onAddRuleFromConnection(connection: Connection) {
+  detailsModal.value?.close()
+  selectedConnection.value = connection
+  nextTick(() => addRuleModal.value?.open(connection))
+}
 
 // Tab state
 const activeTab = ref<'active' | 'closed'>('active')
@@ -829,7 +837,9 @@ function exportConnectionsJSON() {
     <ConnectionDetailsModal
       ref="detailsModal"
       :connection="selectedConnection"
+      @add-as-rule="onAddRuleFromConnection"
     />
+    <AddRuleFromConnectionModal ref="addRuleModal" />
   </div>
 </template>
 

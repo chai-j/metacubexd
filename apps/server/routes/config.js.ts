@@ -1,4 +1,5 @@
 import { defineEventHandler, setHeader } from 'h3'
+import { hostedRuntimeConfigScript, isHostedMode } from '../lib/hosted'
 import { serverEnv } from '../lib/supervisor'
 
 // Runtime dashboard config, served to the SPA as `window.__METACUBEXD_CONFIG__`
@@ -15,12 +16,13 @@ import { serverEnv } from '../lib/supervisor'
 // container's NUXT_PUBLIC_* mapping, the UI here is statically generated, so
 // this dynamic route is the only runtime channel that can carry the value.
 export default defineEventHandler((event) => {
+  setHeader(event, 'content-type', 'text/javascript; charset=utf-8')
+  // Never cache: injected tokens must track the environment across restarts.
+  setHeader(event, 'cache-control', 'no-store')
+  if (isHostedMode()) return hostedRuntimeConfigScript()
   const { controlToken, githubToken, defaultBackendURL } = serverEnv()
   const config: Record<string, unknown> = { defaultBackendURL }
   if (controlToken) config.controlToken = controlToken
   if (githubToken) config.githubToken = githubToken
-  setHeader(event, 'content-type', 'text/javascript; charset=utf-8')
-  // Never cache: injected tokens must track the environment across restarts.
-  setHeader(event, 'cache-control', 'no-store')
   return `window.__METACUBEXD_CONFIG__ = ${JSON.stringify(config)}\n`
 })
