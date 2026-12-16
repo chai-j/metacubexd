@@ -14,6 +14,7 @@
     "build:server": "pnpm --filter @metacubexd/server... build",
     "build:hosted": "pnpm build:ui && pnpm --filter @metacubexd/server build",
     "hosted": "node scripts/hosted.mjs",
+    "setup:webui": "node scripts/setup-webui.mjs",
     "build:desktop": "pnpm --filter @metacubexd/desktop... build",
     "build": "pnpm build:ui && pnpm build:server",
     "typecheck": "pnpm -r typecheck",

@@ -139,4 +139,26 @@ describe('apps/server middleware/auth -> isAuthorized', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.status).toBe(503)
   })
+
+  it('lets CORS preflight OPTIONS reach the downstream control app', () => {
+    expect(
+      isAuthorized({
+        path: '/api/control/info',
+        method: 'OPTIONS',
+        authHeader: undefined,
+        queryToken: undefined,
+        configuredToken: TOKEN,
+      }),
+    ).toEqual({ ok: true })
+    // Non-OPTIONS requests still require credentials.
+    expect(
+      isAuthorized({
+        path: '/api/control/info',
+        method: 'GET',
+        authHeader: undefined,
+        queryToken: undefined,
+        configuredToken: TOKEN,
+      }).ok,
+    ).toBe(false)
+  })
 })

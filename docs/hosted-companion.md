@@ -31,6 +31,39 @@ MIHOMO_CONFIG=/opt/homebrew/etc/mihomo/config.yaml PORT=8099 node apps/server/.o
 
 打开 `http://127.0.0.1:8099`，连接地址默认填好为配置文件 `external-controller` 对应的地址（例如 `http://127.0.0.1:9090`），首次输入密钥后即可使用。伴侣只监听 `127.0.0.1`（除非显式设置 `HOST`）。
 
+### 通过 mihomo 的 WebUI 访问（`http://127.0.0.1:9090/ui/`）
+
+伴侣也可以在后台运行 API，同时让 mihomo 继续托管静态 WebUI。把静态 UI 部署到 mihomo 工作目录并写入 `config.js`：
+
+```bash
+pnpm setup:webui --dir /opt/homebrew/etc/mihomo/ui-fork
+```
+
+脚本会复制构建产物、生成带 `controlBase` / `controlToken` 的 `config.js`，并打印需要写入 `config.yaml` 的配置：
+
+```yaml
+external-ui: ui-fork
+# external-ui-url 需要注释掉，避免启动时被官方 UI 覆盖
+```
+
+然后重启 mihomo，访问 `http://127.0.0.1:9090/ui/`。伴侣服务仍需要保持运行（例如用 Homebrew services 常驻），只是不再需要打开 8099 的页面。浏览器从 9090 跨域请求 8099 的 `/api/control` 已支持 CORS 预检与 token 鉴权。
+
+### Homebrew 服务
+
+从 `chai-j/tap` 安装后由 `brew services` 通过 launchd 常驻运行：
+
+```bash
+brew tap chai-j/tap
+brew install metacubexd-companion
+brew services start metacubexd-companion
+```
+
+默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。安装后可以用下面的命令把 WebUI 部署到 mihomo 的 `external-ui` 目录：
+
+```bash
+metacubexd-companion-setup-webui --dir /opt/homebrew/etc/mihomo/ui-fork
+```
+
 ## 配置修改的安全保证
 
 每次写入都会：

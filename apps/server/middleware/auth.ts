@@ -15,6 +15,7 @@ export interface AuthInput {
   authHeader: string | undefined
   queryToken: string | undefined
   configuredToken: string
+  method?: string
 }
 
 export type AuthResult =
@@ -27,10 +28,15 @@ export type AuthResult =
  * cannot set headers in EventSource) a `?token=<token>` query param.
  */
 export function isAuthorized(input: AuthInput): AuthResult {
-  const { path, authHeader, queryToken, configuredToken } = input
+  const { path, authHeader, queryToken, configuredToken, method } = input
 
   // Static UI + any non-control route: always public.
   if (!path.startsWith(CONTROL_PREFIX)) return { ok: true }
+
+  // CORS preflight requests never carry credentials. Let the downstream
+  // control app add its CORS headers and answer the preflight; the real
+  // request that follows is still authenticated.
+  if (method === 'OPTIONS') return { ok: true }
 
   // Public control endpoints (health).
   if (PUBLIC_CONTROL_PATHS.has(path)) return { ok: true }
@@ -54,6 +60,7 @@ export default defineEventHandler((event) => {
   const rawQueryToken = getQuery(event).token
   const result = isAuthorized({
     path: event.path.split('?')[0] ?? event.path,
+    method: event.method,
     authHeader: getRequestHeader(event, 'authorization'),
     queryToken: typeof rawQueryToken === 'string' ? rawQueryToken : undefined,
     configuredToken: serverEnv().controlToken,
