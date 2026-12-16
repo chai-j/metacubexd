@@ -354,4 +354,46 @@ rules:
     expect(raw).toContain('<<: *P')
     expect(raw).toContain('new:')
   })
+
+  it('deletes a proxy-provider and guards group references unless confirmed', async () => {
+    const yaml = `secret: test-secret
+external-controller: 0.0.0.0:9090
+proxy-providers:
+  in-use:
+    type: http
+    url: https://example.test/sub
+    path: proxies/in-use.yaml
+  unused:
+    type: file
+    path: proxies/unused.yaml
+proxy-groups:
+  - name: Auto
+    type: url-test
+    use:
+      - in-use
+rules:
+  - MATCH,Auto
+`
+    const { service, configPath } = await setup({ yaml })
+    await expect(service.deleteProxyProvider('in-use')).rejects.toMatchObject({
+      statusCode: 409,
+      data: { code: 'proxy-provider-in-use', count: 1 },
+    })
+    const deleted = await service.deleteProxyProvider('in-use', {
+      removeGroupReferences: true,
+    })
+    expect(deleted.removedGroupReferences).toBe(1)
+    const parsed = parse(await readFile(configPath, 'utf8')) as {
+      'proxy-providers': Record<string, unknown>
+      'proxy-groups': Array<Record<string, unknown>>
+    }
+    expect(Object.keys(parsed['proxy-providers'])).toEqual(['unused'])
+    expect(parsed['proxy-groups'][0]?.use).toBeUndefined()
+
+    const removedUnused = await service.deleteProxyProvider('unused')
+    expect(removedUnused.removedGroupReferences).toBe(0)
+    await expect(service.deleteProxyProvider('missing')).rejects.toMatchObject({
+      statusCode: 404,
+    })
+  })
 })

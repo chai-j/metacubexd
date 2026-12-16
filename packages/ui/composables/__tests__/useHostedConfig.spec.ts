@@ -4,6 +4,7 @@ import { useHostedConfig } from '../useHostedConfig'
 const api = {
   previewHostedProxyProvider: vi.fn(),
   addHostedProxyProvider: vi.fn(),
+  deleteHostedProxyProvider: vi.fn(),
   getHostedRouting: vi.fn(),
   addHostedRule: vi.fn(),
   setHostedRuleOrder: vi.fn(),
@@ -50,6 +51,8 @@ describe('useHostedConfig', () => {
       input: 'https://sub.example',
       name: 'sub',
     })
+    await hosted.deleteProxyProvider('sub', true)
+    expect(api.deleteHostedProxyProvider).toHaveBeenCalledWith('sub', true)
     await hosted.addRule({ rule: 'DOMAIN,a.test,DIRECT', position: 'top' })
     expect(api.addHostedRule).toHaveBeenCalledWith({
       rule: 'DOMAIN,a.test,DIRECT',

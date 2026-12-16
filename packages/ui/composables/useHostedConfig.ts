@@ -27,6 +27,9 @@ export function useHostedConfig() {
   const addProxyProvider = (body: HostedProxyProviderInput) =>
     api.addHostedProxyProvider(body)
 
+  const deleteProxyProvider = (name: string, removeGroupReferences = false) =>
+    api.deleteHostedProxyProvider(name, removeGroupReferences)
+
   const getRouting = (): Promise<HostedRoutingState> => api.getHostedRouting()
 
   const addRule = (body: {
@@ -54,6 +57,7 @@ export function useHostedConfig() {
     available,
     previewProxyProvider,
     addProxyProvider,
+    deleteProxyProvider,
     getRouting,
     addRule,
     setRuleOrder,

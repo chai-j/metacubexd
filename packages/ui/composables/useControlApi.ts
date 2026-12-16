@@ -156,6 +156,15 @@ export function useControlApi() {
           proxyCount: number
           providerFile?: string
         }>(),
+    deleteHostedProxyProvider: (name: string, removeGroupReferences = false) =>
+      client
+        .delete(`hosted/proxy-providers/${encodeURIComponent(name)}`, {
+          ...(removeGroupReferences
+            ? { searchParams: { removeReferences: '1' } }
+            : {}),
+          timeout: 45_000,
+        })
+        .json<{ name: string; removedGroupReferences: number }>(),
     addHostedRule: (body: { rule: string; position?: HostedRulePosition }) =>
       client
         .post('hosted/rules', { json: body, timeout: 45_000 })

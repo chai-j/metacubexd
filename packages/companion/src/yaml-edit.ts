@@ -241,6 +241,59 @@ export function getProxyProviderNames(yaml: string): string[] {
   return node.items.map((item) => String(item.key)).filter(Boolean)
 }
 
+export function findProxyProviderGroupReferences(
+  yaml: string,
+  providerName: string,
+): string[] {
+  const doc = parseEditableDocument(yaml)
+  const groups = doc.get('proxy-groups', true)
+  if (!isSeq(groups)) return []
+  const references: string[] = []
+  groups.items.forEach((item, index) => {
+    if (!isMap(item)) return
+    const useNode = item.get('use', true)
+    if (!isSeq(useNode)) return
+    const values = useNode.toJS(doc).map((value: unknown) => String(value))
+    if (values.includes(providerName)) {
+      references.push(String(item.get('name', true) ?? `#${index}`))
+    }
+  })
+  return references
+}
+
+export function deleteProxyProvider(
+  yaml: string,
+  name: string,
+  options: { removeGroupReferences?: boolean } = {},
+): { yaml: string; removedGroupReferences: number } {
+  const doc = parseEditableDocument(yaml)
+  const providers = doc.get('proxy-providers', true)
+  if (!isMap(providers) || !providers.has(name)) {
+    throw new YamlEditError(`proxy-provider ${name} was not found`)
+  }
+  providers.delete(name)
+  let removedGroupReferences = 0
+  if (options.removeGroupReferences) {
+    const groups = doc.get('proxy-groups', true)
+    if (isSeq(groups)) {
+      for (const item of groups.items) {
+        if (!isMap(item)) continue
+        const useNode = item.get('use', true)
+        if (!isSeq(useNode)) continue
+        const values: string[] = useNode
+          .toJS(doc)
+          .map((value: unknown) => String(value))
+        if (!values.includes(name)) continue
+        removedGroupReferences += 1
+        const next = values.filter((value: string) => value !== name)
+        if (next.length) item.set('use', doc.createNode(next))
+        else item.delete('use')
+      }
+    }
+  }
+  return { yaml: String(doc), removedGroupReferences }
+}
+
 export function getRuleProviderNames(yaml: string): string[] {
   const doc = parseEditableDocument(yaml)
   const node = doc.get('rule-providers', true)

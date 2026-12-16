@@ -195,6 +195,11 @@ describe('composables/useControlApi methods', () => {
         json: { kind: 'protocol', input: 'ss://x', name: 'mine' },
       }),
     )
+    await api.deleteHostedProxyProvider('mine', true)
+    expect(del).toHaveBeenCalledWith(
+      'hosted/proxy-providers/mine',
+      expect.objectContaining({ searchParams: { removeReferences: '1' } }),
+    )
     await api.addHostedRule({ rule: 'DOMAIN,a.test,DIRECT', position: 'top' })
     expect(post).toHaveBeenCalledWith(
       'hosted/rules',

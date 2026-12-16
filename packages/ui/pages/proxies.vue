@@ -19,6 +19,7 @@ import {
   IconSettings,
   IconX,
 } from '@tabler/icons-vue'
+import { toast } from 'vue-sonner'
 import Button from '~/components/Button.vue'
 import ConnectivityBoard from '~/components/ConnectivityBoard.vue'
 import AddProxyProviderModal from '~/components/proxies/AddProxyProviderModal.vue'
@@ -40,6 +41,11 @@ import {
   filterProxiesByName,
   sortProxiesByOrderingType,
 } from '~/utils'
+import {
+  controlErrorData,
+  controlErrorMessage,
+  controlErrorStatus,
+} from '~/utils/controlError'
 import { findRecommendedNode } from '~/utils/nodeScoring'
 
 const { t } = useI18n()
@@ -161,6 +167,43 @@ async function onProxyConfigSaved() {
 async function onProxyProviderAdded(name: string) {
   await proxiesStore.fetchProxies()
   await proxiesStore.updateProviderByProviderName(name)
+}
+
+async function onDeleteProxyProvider(name: string) {
+  if (!confirm(t('deleteProxyProviderConfirm', { name }))) return
+  try {
+    let result: { name: string; removedGroupReferences: number }
+    try {
+      result = await hostedConfig.deleteProxyProvider(name, false)
+    } catch (error) {
+      const data = controlErrorData(error)
+      if (
+        controlErrorStatus(error) === 409 &&
+        data?.code === 'proxy-provider-in-use'
+      ) {
+        const count = Number(data.count ?? 0)
+        if (!confirm(t('deleteProxyProviderInUseConfirm', { name, count }))) {
+          return
+        }
+        result = await hostedConfig.deleteProxyProvider(name, true)
+      } else {
+        throw error
+      }
+    }
+    toast.success(
+      result.removedGroupReferences > 0
+        ? t('proxyProviderDeletedWithGroups', {
+            name,
+            count: result.removedGroupReferences,
+          })
+        : t('proxyProviderDeleted', { name }),
+    )
+    await proxiesStore.fetchProxies()
+  } catch (error) {
+    toast.error(t('proxyProviderDeleteFailed'), {
+      description: controlErrorMessage(error),
+    })
+  }
 }
 
 watch([activeTab, () => configStore.proxiesDisplayMode], () => {
@@ -758,6 +801,7 @@ const isMasterMode = computed(
               <ProxyProviderTitle
                 :provider="provider"
                 :sorted-proxy-names="sortedNamesByProvider[provider.name] || []"
+                @delete="onDeleteProxyProvider"
               />
             </template>
             <ProviderProxyNodes
@@ -785,6 +829,7 @@ const isMasterMode = computed(
               <ProxyProviderTitle
                 :provider="provider"
                 :sorted-proxy-names="sortedNamesByProvider[provider.name] || []"
+                @delete="onDeleteProxyProvider"
               />
             </template>
             <ProviderProxyNodes
@@ -810,6 +855,7 @@ const isMasterMode = computed(
               <ProxyProviderTitle
                 :provider="provider"
                 :sorted-proxy-names="sortedNamesByProvider[provider.name] || []"
+                @delete="onDeleteProxyProvider"
               />
             </template>
             <ProviderProxyNodes

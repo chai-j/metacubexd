@@ -3,8 +3,11 @@ import { parse } from 'yaml'
 import {
   addProxyProvider,
   addRuleProvider,
+  deleteProxyProvider,
   deleteRuleProvider,
+  findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
+  getProxyProviderNames,
   getRuleProviderNames,
   getRuleProviders,
   getRules,
@@ -191,5 +194,44 @@ describe('yaml-edit', () => {
       interval: 86400,
     })
     expect(next).toContain('<<: *PP')
+  })
+
+  it('deletes a proxy-provider while keeping anchors and optionally cleaning group references', () => {
+    const withGroups = `${baseYaml}proxy-groups:
+  - name: Auto
+    type: url-test
+    use:
+      - existing
+      - other
+  - name: OnlyProvider
+    type: select
+    use:
+      - existing
+  - name: Plain
+    type: select
+    proxies:
+      - DIRECT
+`
+    expect(findProxyProviderGroupReferences(withGroups, 'existing')).toEqual([
+      'Auto',
+      'OnlyProvider',
+    ])
+    expect(findProxyProviderGroupReferences(withGroups, 'missing')).toEqual([])
+
+    const deleted = deleteProxyProvider(withGroups, 'existing', {
+      removeGroupReferences: true,
+    })
+    expect(getProxyProviderNames(deleted.yaml)).toEqual([])
+    expect(deleted.removedGroupReferences).toBe(2)
+    const parsed = parse(deleted.yaml) as {
+      'proxy-groups': Array<Record<string, unknown>>
+    }
+    expect(parsed['proxy-groups'][0]?.use).toEqual(['other'])
+    expect(parsed['proxy-groups'][1]?.use).toBeUndefined()
+    expect(parsed['proxy-groups'][2]?.proxies).toEqual(['DIRECT'])
+    expect(deleted.yaml).toContain('<<: *RD')
+    expect(() => deleteProxyProvider(withGroups, 'missing')).toThrow(
+      YamlEditError,
+    )
   })
 })

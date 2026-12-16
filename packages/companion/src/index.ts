@@ -60,7 +60,9 @@ export type {
 export {
   addProxyProvider,
   addRuleProvider,
+  deleteProxyProvider,
   deleteRuleProvider,
+  findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
   getProxyProviderNames,
   getRuleProviderNames,

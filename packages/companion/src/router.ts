@@ -423,6 +423,19 @@ export function createHostedControlApp(options: HostedControlAppOptions) {
     ),
   )
 
+  router.delete(
+    `${CONTROL_PREFIX}/hosted/proxy-providers/:name`,
+    defineEventHandler(async (event) =>
+      withHostedErrors(async () => {
+        const name = getRouterParam(event, 'name') ?? ''
+        const removeReferencesValue = getQuery(event).removeReferences
+        const removeGroupReferences =
+          removeReferencesValue === '1' || removeReferencesValue === 'true'
+        return service.deleteProxyProvider(name, { removeGroupReferences })
+      }),
+    ),
+  )
+
   router.get(
     `${CONTROL_PREFIX}/hosted/subscriptions/convert`,
     defineEventHandler(async (event) => {

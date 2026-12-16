@@ -4,9 +4,10 @@
 
 ## 新增功能
 
-- **代理提供者 → 添加代理提供者**：支持单条协议链接（`ss`、`vmess`、`vless`、`trojan`、`hysteria`、`hysteria2`/`hy2`、`tuic`、`anytls`、`socks5`、`http`/`https`）和订阅链接（Clash YAML、Base64 URI 列表、纯 URI 列表）。
+- **代理提供者 → 添加 / 删除代理提供者**：支持单条协议链接（`ss`、`vmess`、`vless`、`trojan`、`hysteria`、`hysteria2`/`hy2`、`tuic`、`anytls`、`socks5`、`http`/`https`）和订阅链接（Clash YAML、Base64 URI 列表、纯 URI 列表）。
   - 协议链接会解析为本地代理提供者文件（`proxies/<name>-<hash>.yaml`）。
   - 订阅链接会生成 `type: http` 的提供者，由伴侣临时转换成 Clash 格式；之后 mihomo 的定时更新/手动刷新仍会经伴侣重新拉取。
+  - 卡片右上角可删除提供者；如果仍有代理组通过 `use` 引用它，会二次确认并同时移除这些引用。
 - **规则 → 编辑 / 拖动排序规则**：原有规则编辑弹窗现在在伴侣模式下可用，支持拖动排序、增删改，保存后重载配置。
 - **规则提供者 → 添加 / 删除 / 编辑**：
   - 添加 `inline` / `http` / `file` 规则提供者，可选同时添加对应的 `RULE-SET` 规则（插入到 `MATCH` 前）。

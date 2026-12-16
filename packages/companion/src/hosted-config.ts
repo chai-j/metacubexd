@@ -41,7 +41,9 @@ import {
 import {
   addProxyProvider,
   addRuleProvider,
+  deleteProxyProvider,
   deleteRuleProvider,
+  findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
   getProxyProviderNames,
   getRuleProviderNames,
@@ -553,9 +555,7 @@ export class HostedConfigService {
     }
   }
 
-  private async loadSubscription(
-    input: string,
-  ): Promise<{
+  private async loadSubscription(input: string): Promise<{
     parsed: ParsedSubscription
     proxies: ReturnType<typeof dedupeProxyNames>
   }> {
@@ -721,6 +721,48 @@ export class HostedConfigService {
   async convertSubscription(input: string): Promise<string> {
     const { proxies } = await this.loadSubscription(input)
     return stringify({ proxies }, { lineWidth: 0 })
+  }
+
+  async deleteProxyProvider(
+    name: string,
+    options: { removeGroupReferences?: boolean } = {},
+  ): Promise<{
+    name: string
+    removedGroupReferences: number
+    kernel: HostedKernelState
+  }> {
+    const raw = await this.readRaw()
+    if (!getProxyProviderNames(raw).includes(name)) {
+      throw new HostedConfigError(`proxy-provider "${name}" was not found`, 404)
+    }
+    const referencingGroups = findProxyProviderGroupReferences(raw, name)
+    if (referencingGroups.length && !options.removeGroupReferences) {
+      throw new HostedConflictError(
+        `proxy-provider "${name}" is referenced by ${referencingGroups.length} proxy group(s)`,
+        [],
+        {
+          code: 'proxy-provider-in-use',
+          count: referencingGroups.length,
+          groups: referencingGroups,
+        },
+      )
+    }
+    const result = await this.mutateConfig((yaml) => {
+      const deleted = deleteProxyProvider(yaml, name, {
+        removeGroupReferences: options.removeGroupReferences,
+      })
+      return {
+        yaml: deleted.yaml,
+        result: {
+          removedGroupReferences: deleted.removedGroupReferences,
+        },
+      }
+    })
+    return {
+      name,
+      removedGroupReferences: result.removedGroupReferences,
+      kernel: result.kernel,
+    }
   }
 
   async addRule(input: {
