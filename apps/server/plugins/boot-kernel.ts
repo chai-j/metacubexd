@@ -1,4 +1,5 @@
 import { defineNitroPlugin } from 'nitropack/runtime'
+import { getHostedRuntime } from '../lib/hosted'
 import { getAgent, serverEnv } from '../lib/supervisor'
 
 // All-in-One Server: Nitro is otherwise lazy — the agent only acts on
@@ -19,6 +20,14 @@ export default defineNitroPlugin((nitroApp) => {
     }
     console.log(
       `[hosted] managing existing mihomo config ${serverEnv().hostedConfigPath}; bundled kernel disabled`,
+    )
+    const runtime = getHostedRuntime()
+    const host = process.env.HOST || process.env.NITRO_HOST || '127.0.0.1'
+    const port = process.env.PORT || process.env.NITRO_PORT || String(3000)
+    console.log(`[hosted] dashboard: http://${host}:${port}`)
+    console.log(`[hosted] mihomo API: ${runtime.defaultBackendURL}`)
+    console.log(
+      `[hosted] webui via mihomo: ${runtime.defaultBackendURL}/ui/ (after external-ui setup)`,
     )
     return
   }

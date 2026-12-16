@@ -1,0 +1,153 @@
+name: sync-upstream
+
+on:
+  schedule:
+    # Daily at 03:17 UTC (11:17 Asia/Shanghai).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge upstream main
+        id: merge
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "status=up-to-date" >> "$GITHUB_OUTPUT"
+          git remote add upstream https://github.com/MetaCubeX/metacubexd.git
+          git fetch upstream main --no-tags
+          upstream_sha="$(git rev-parse --short upstream/main)"
+          echo "upstream_sha=${upstream_sha}" >> "$GITHUB_OUTPUT"
+          echo "upstream_subject=$(git log -1 --pretty=%s upstream/main)" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream (${upstream_sha})."
+            exit 0
+          fi
+
+          if git merge --no-edit upstream/main; then
+            echo "status=merged" >> "$GITHUB_OUTPUT"
+            echo "Merged upstream ${upstream_sha}: $(git log -1 --pretty=%s upstream/main)"
+          else
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+            git diff --name-only --diff-filter=U | sort > /tmp/conflict-files.txt
+            echo "Conflict files:"
+            cat /tmp/conflict-files.txt
+            git merge --abort
+          fi
+
+      - name: Push merge
+        if: steps.merge.outputs.status == 'merged'
+        run: git push origin HEAD:main
+
+      - name: Open or update conflict issue
+        if: steps.merge.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          UPSTREAM_SHA: ${{ steps.merge.outputs.upstream_sha }}
+          UPSTREAM_SUBJECT: ${{ steps.merge.outputs.upstream_subject }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          files_body="$(sed 's/^/  - /' /tmp/conflict-files.txt)"
+          body="$(cat <<EOF
+          自动合并上游 MetaCubeX/metacubexd:main 时发生冲突，需要手动处理。
+
+          - 上游提交: \`${UPSTREAM_SHA}\` ${UPSTREAM_SUBJECT}
+          - 冲突文件:
+          ${files_body}
+          - 工作流运行: ${RUN_URL}
+
+          解决方式：本地执行 \`git fetch upstream && git merge upstream/main\`，解决冲突后推送到 main。
+          EOF
+          )"
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title \
+            --jq '.[] | select(.title | startswith("[Upstream sync] conflict")) | .number' | head -n 1 || true)"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "[Upstream sync] conflict merging MetaCubeX/metacubexd:main" \
+              --body "$body" --assignee chai-j
+          fi
+
+      - name: Send conflict email
+        if: steps.merge.outputs.status == 'conflict'
+        continue-on-error: true
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          UPSTREAM_SHA: ${{ steps.merge.outputs.upstream_sha }}
+        shell: bash
+        run: |
+          if [ -z "${SMTP_HOST:-}" ] || [ -z "${NOTIFY_EMAIL:-}" ]; then
+            echo "SMTP secrets are not configured; skipping direct email."
+            echo "The conflict issue is assigned to @chai-j and mentions it; configure SMTP_HOST/SMTP_USER/SMTP_PASS/NOTIFY_EMAIL repo secrets for direct email."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os, smtplib, ssl
+          from email.message import EmailMessage
+          from pathlib import Path
+
+          files = Path("/tmp/conflict-files.txt").read_text(encoding="utf-8").strip()
+          msg = EmailMessage()
+          msg["Subject"] = "[metacubexd] 上游自动合并冲突"
+          sender = os.environ.get("SMTP_FROM") or os.environ.get("SMTP_USER") or "metacubexd@localhost"
+          msg["From"] = sender
+          msg["To"] = os.environ["NOTIFY_EMAIL"]
+          msg.set_content(
+              "自动合并上游 MetaCubeX/metacubexd:main 时发生冲突。\n\n"
+              f"上游提交: {os.environ.get('UPSTREAM_SHA', '')}\n"
+              f"冲突文件:\n{files}\n\n"
+              f"运行详情: {os.environ.get('RUN_URL', '')}\n"
+          )
+          host = os.environ["SMTP_HOST"]
+          port = int(os.environ.get("SMTP_PORT") or "587")
+          context = ssl.create_default_context()
+          if port == 465:
+              with smtplib.SMTP_SSL(host, port, context=context, timeout=30) as server:
+                  if os.environ.get("SMTP_USER"):
+                      server.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASS", ""))
+                  server.send_message(msg)
+          else:
+              with smtplib.SMTP(host, port, timeout=30) as server:
+                  server.starttls(context=context)
+                  if os.environ.get("SMTP_USER"):
+                      server.login(os.environ["SMTP_USER"], os.environ.get("SMTP_PASS", ""))
+                  server.send_message(msg)
+          print("Conflict email sent.")
+          PY
+
+      - name: Fail on conflict
+        if: steps.merge.outputs.status == 'conflict'
+        run: |
+          echo "::error::Upstream merge conflict; see the conflict issue/email notification."
+          exit 1

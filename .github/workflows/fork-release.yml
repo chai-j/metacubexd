@@ -1,0 +1,78 @@
+name: fork-release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          cache: pnpm
+          node-version-file: .node-version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build UI and hosted server
+        env:
+          NUXT_APP_BASE_URL: './'
+        run: pnpm build:hosted
+
+      - name: Package release assets
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_version="$(node -p "require('./package.json').version")"
+          release_version="${base_version}.${GITHUB_RUN_NUMBER}"
+          tag="v${release_version}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "release_version=${release_version}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${tag}" >> "$GITHUB_OUTPUT"
+
+          # Stable asset name for mihomo external-ui-url:
+          # https://github.com/chai-j/metacubexd/releases/latest/download/compressed-dist.tgz
+          tar -czf compressed-dist.tgz -C packages/ui/.output/public .
+
+          rm -rf /tmp/mcxd-package
+          mkdir -p /tmp/mcxd-package/metacubexd-companion/scripts
+          cp -R apps/server/.output/server /tmp/mcxd-package/metacubexd-companion/server
+          cp -R apps/server/.output/public /tmp/mcxd-package/metacubexd-companion/public
+          cp scripts/setup-webui.mjs scripts/hosted.mjs /tmp/mcxd-package/metacubexd-companion/scripts/
+          cp LICENSE /tmp/mcxd-package/metacubexd-companion/ 2>/dev/null || true
+          tar -czf metacubexd-companion.tar.gz -C /tmp/mcxd-package metacubexd-companion
+          ls -lh compressed-dist.tgz metacubexd-companion.tar.gz
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" compressed-dist.tgz metacubexd-companion.tar.gz \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" compressed-dist.tgz metacubexd-companion.tar.gz \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "MetaCubeXD Companion ${TAG#v}" \
+              --notes "Auto-built from ${GITHUB_SHA}. Assets: compressed-dist.tgz (static UI for mihomo external-ui-url) and metacubexd-companion.tar.gz (Homebrew service package)."
+          fi
