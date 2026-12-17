@@ -94,6 +94,56 @@ export interface HostedMihomoWebUiStatus {
   deployed: boolean
 }
 
+const CONTROL_OVERRIDE_KEY = 'mcxdControlOverride'
+
+export interface ManualControlConfig {
+  base: string
+  token?: string
+}
+
+export function readManualControlConfig(): ManualControlConfig | undefined {
+  if (typeof window === 'undefined') return undefined
+  try {
+    const raw = window.localStorage.getItem(CONTROL_OVERRIDE_KEY)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as { base?: unknown; token?: unknown }
+    if (typeof parsed.base !== 'string' || !parsed.base.trim()) return undefined
+    return {
+      base: stripTrailingSlash(parsed.base.trim()),
+      token:
+        typeof parsed.token === 'string' && parsed.token.trim()
+          ? parsed.token.trim()
+          : undefined,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+export function saveManualControlConfig(config: ManualControlConfig): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      CONTROL_OVERRIDE_KEY,
+      JSON.stringify({
+        base: stripTrailingSlash(config.base.trim()),
+        token: config.token?.trim() || '',
+      }),
+    )
+  } catch {
+    // ignore storage failures (private mode, quota)
+  }
+}
+
+export function clearManualControlConfig(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(CONTROL_OVERRIDE_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 export function resolveControlConfig(): ControlConfig {
   const w = typeof window !== 'undefined' ? window : undefined
   const bridge = w?.metacubexd?.control
@@ -102,11 +152,16 @@ export function resolveControlConfig(): ControlConfig {
   }
   const origin = w?.location?.origin ? w.location.origin : ''
   const runtime = w?.__METACUBEXD_CONFIG__
-  const token = runtime?.controlToken || undefined
+  const manual = readManualControlConfig()
+  const token = runtime?.controlToken || manual?.token || undefined
   // A static dashboard deployed on mihomo's port can still reach a separate
   // local companion process when config.js supplies an explicit controlBase.
   if (runtime?.controlBase) {
     return { base: stripTrailingSlash(runtime.controlBase), token }
+  }
+  // Manual connection entered in the Config page (before config.js is written).
+  if (manual?.base) {
+    return { base: manual.base, token }
   }
   // All-in-One Server / hosted companion: the dashboard is served same-origin
   // with the control API, and config.js injects the token (#2074).

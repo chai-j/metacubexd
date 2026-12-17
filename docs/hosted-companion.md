@@ -58,7 +58,7 @@ brew install metacubexd
 brew services start metacubexd
 ```
 
-默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。查看服务地址、Token 和配置路径（显示明文 Token 前会要求输入 macOS 电脑password) / Touch ID）：
+默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。查看服务地址、Token 和配置路径（显示明文 Token 前会通过 `sudo -v` 触发 macOS 原生 Touch ID / 密码验证（与 `sudo` 命令一致））：
 
 ```bash
 metacubexd info

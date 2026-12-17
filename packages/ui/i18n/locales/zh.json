@@ -804,6 +804,16 @@
   "mihomoWebUiWritten": "config.js 已写入",
   "mihomoWebUiNotWritable": "伴侣用户没有该 external-ui 目录的写权限，请先执行一次：",
   "mihomoWebUiUnavailable": "未连接到 metacubexd 控制 API",
-  "mihomoWebUiUnavailableHint": "当前页面的 config.js 还没有 controlBase/controlToken。请打开下方的伴侣配置页，点击“写入 config.js”后再刷新本页即可。",
-  "mihomoWebUiOpenCompanion": "打开伴侣配置页"
+  "mihomoWebUiUnavailableHint": "当前页面的 config.js 还没有 controlBase/controlToken。可以直接填写下面的控制 API 地址和 Token 连接，也可以打开伴侣配置页写入 config.js。",
+  "mihomoWebUiOpenCompanion": "打开伴侣配置页",
+  "mihomoWebUiControlBase": "控制 API 地址",
+  "mihomoWebUiTokenInput": "Token",
+  "mihomoWebUiConnect": "连接并保存",
+  "mihomoWebUiConnecting": "连接中...",
+  "mihomoWebUiInvalidBase": "请输入正确的控制 API 地址（例如 http://127.0.0.1:8099/api/control）",
+  "mihomoWebUiTokenRequired": "请输入 Token",
+  "mihomoWebUiAuthFailed": "Token 不正确或认证失败（401）",
+  "mihomoWebUiConnectFailed": "无法连接到 metacubexd 控制 API，请确认服务正在运行且地址和 Token 正确。",
+  "mihomoWebUiConnected": "已连接到 metacubexd 控制 API",
+  "mihomoWebUiOrOpen": "或"
 }

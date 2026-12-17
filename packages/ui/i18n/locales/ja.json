@@ -804,6 +804,16 @@
   "mihomoWebUiWritten": "config.js written",
   "mihomoWebUiNotWritable": "The external-ui directory is not writable by the companion user. Run once:",
   "mihomoWebUiUnavailable": "Not connected to the metacubexd control API",
-  "mihomoWebUiUnavailableHint": "This page was loaded without controlBase/controlToken in config.js. Open the companion page below, click \"Write config.js\" on the Config page, then refresh this page.",
-  "mihomoWebUiOpenCompanion": "Open companion Config page"
+  "mihomoWebUiUnavailableHint": "This page's config.js does not contain controlBase/controlToken yet. Fill in the control API URL and token below to connect directly, or open the companion Config page to write config.js first.",
+  "mihomoWebUiOpenCompanion": "Open companion Config page",
+  "mihomoWebUiControlBase": "Control API URL",
+  "mihomoWebUiTokenInput": "Token",
+  "mihomoWebUiConnect": "Connect & save",
+  "mihomoWebUiConnecting": "Connecting...",
+  "mihomoWebUiInvalidBase": "Enter a valid control API URL (e.g. http://127.0.0.1:8099/api/control)",
+  "mihomoWebUiTokenRequired": "Enter the token",
+  "mihomoWebUiAuthFailed": "Token is incorrect or authentication failed (401)",
+  "mihomoWebUiConnectFailed": "Unable to connect to the metacubexd control API. Check that the service is running and the URL/token are correct.",
+  "mihomoWebUiConnected": "Connected to the metacubexd control API",
+  "mihomoWebUiOrOpen": "or"
 }

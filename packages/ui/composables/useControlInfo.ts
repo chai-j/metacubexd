@@ -2,18 +2,20 @@
 import type { ControlFeature, ControlInfo } from '~/types/control'
 import { useControlApi } from './useControlApi'
 
-// Module-level singleton: probe /api/control/info exactly once per page load.
+// Module-level singleton: probe /api/control/info once per page load, with an
+// explicit refresh() for when the user supplies a manual companion connection.
 const hasAgent = ref(false)
 const features = ref<ControlFeature[]>([])
 const info = ref<ControlInfo | null>(null)
 const ready = ref(false)
 let started = false
 
-function probe() {
-  if (started) return
+function probe(force = false): Promise<void> {
+  if (started && !force) return Promise.resolve()
   started = true
+  ready.value = false
   const api = useControlApi()
-  api
+  return api
     .getInfo()
     .then((res) => {
       info.value = res
@@ -32,7 +34,8 @@ function probe() {
 }
 
 export function useControlInfo() {
-  probe()
+  void probe()
   const hasFeature = (f: ControlFeature) => features.value.includes(f)
-  return { hasAgent, features, info, ready, hasFeature }
+  const refresh = () => probe(true)
+  return { hasAgent, features, info, ready, hasFeature, refresh }
 }
