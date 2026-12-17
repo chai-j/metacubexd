@@ -153,15 +153,20 @@ export function resolveControlConfig(): ControlConfig {
   const origin = w?.location?.origin ? w.location.origin : ''
   const runtime = w?.__METACUBEXD_CONFIG__
   const manual = readManualControlConfig()
-  const token = runtime?.controlToken || manual?.token || undefined
+  // A manual connection entered in the Config page takes precedence so editing
+  // the fields can always change the active connection; after a full page load
+  // it keeps working even before config.js is rewritten.
+  if (manual?.base) {
+    return {
+      base: manual.base,
+      token: manual.token || runtime?.controlToken || undefined,
+    }
+  }
+  const token = runtime?.controlToken || undefined
   // A static dashboard deployed on mihomo's port can still reach a separate
   // local companion process when config.js supplies an explicit controlBase.
   if (runtime?.controlBase) {
     return { base: stripTrailingSlash(runtime.controlBase), token }
-  }
-  // Manual connection entered in the Config page (before config.js is written).
-  if (manual?.base) {
-    return { base: manual.base, token }
   }
   // All-in-One Server / hosted companion: the dashboard is served same-origin
   // with the control API, and config.js injects the token (#2074).

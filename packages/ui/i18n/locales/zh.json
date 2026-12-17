@@ -815,5 +815,11 @@
   "mihomoWebUiAuthFailed": "Token 不正确或认证失败（401）",
   "mihomoWebUiConnectFailed": "无法连接到 metacubexd 控制 API，请确认服务正在运行且地址和 Token 正确。",
   "mihomoWebUiConnected": "已连接到 metacubexd 控制 API",
-  "mihomoWebUiOrOpen": "或"
+  "mihomoWebUiOrOpen": "或",
+  "mihomoWebUiDescSimple": "填写伴侣控制 API 地址和 Token，点击保存后会连接伴侣，并自动把 controlBase/controlToken 写入当前 external-ui 目录的 config.js，不修改 config.yaml，也不需要重启 mihomo。",
+  "mihomoWebUiConnectSave": "保存并应用",
+  "mihomoWebUiApplyHintSimple": "保存时会验证连接，并自动写入当前 ui/config.js。",
+  "mihomoWebUiConnectedBadge": "已连接",
+  "mihomoWebUiDisconnectedBadge": "未连接",
+  "mihomoWebUiWriteFailed": "已连接，但写入 config.js 失败"
 }
