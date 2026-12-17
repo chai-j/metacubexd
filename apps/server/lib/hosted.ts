@@ -38,6 +38,14 @@ function findMihomoBinary(configured: string): string | undefined {
 function findUiDist(): string | undefined {
   const candidates = new Set<string>()
   if (process.env.UI_DIST) candidates.add(resolve(process.env.UI_DIST))
+  // Nitro rewrites import.meta.url to file:///_entry.js inside bundled server
+  // code, so resolve relative to the actual server entry argv[1] as well.
+  const entry = process.argv[1]
+  if (entry) {
+    const serverDir = dirname(resolve(entry))
+    candidates.add(resolve(serverDir, '../public'))
+    candidates.add(resolve(serverDir, '../packages/ui/.output/public'))
+  }
   for (const relativePath of [
     '../../../public',
     '../../../packages/ui/.output/public',
