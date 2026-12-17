@@ -4,7 +4,6 @@ import { IconNetwork, IconRoute } from '@tabler/icons-vue'
 import byteSize from 'byte-size'
 import dayjs from 'dayjs'
 import Button from '~/components/Button.vue'
-import { useHostedConfig } from '~/composables/useHostedConfig'
 import { formatHostPort } from '~/utils'
 
 const props = defineProps<{
@@ -14,8 +13,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   addAsRule: [connection: Connection]
 }>()
-
-const hostedConfig = useHostedConfig()
 
 const modalRef = ref<{ open: () => void; close: () => void }>()
 
@@ -277,7 +274,7 @@ defineExpose({
       </div>
     </div>
 
-    <template v-if="hostedConfig.available.value && connection" #actions>
+    <template v-if="connection" #actions>
       <Button
         type="button"
         class="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-content transition-opacity hover:opacity-90"

@@ -802,5 +802,8 @@
   "mihomoWebUiInvalidName": "Directory name may only contain letters, digits, dots, underscores and dashes.",
   "mihomoWebUiRefreshHint": "Refresh or reopen {url} to load the new config.js; no mihomo restart needed.",
   "mihomoWebUiWritten": "config.js written",
-  "mihomoWebUiNotWritable": "The external-ui directory is not writable by the companion user. Run once:"
+  "mihomoWebUiNotWritable": "The external-ui directory is not writable by the companion user. Run once:",
+  "mihomoWebUiUnavailable": "Not connected to the metacubexd control API",
+  "mihomoWebUiUnavailableHint": "This page was loaded without controlBase/controlToken in config.js. Open the companion page below, click \"Write config.js\" on the Config page, then refresh this page.",
+  "mihomoWebUiOpenCompanion": "Open companion Config page"
 }

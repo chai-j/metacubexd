@@ -4,7 +4,6 @@ import { IconBrandSpeedtest, IconReload, IconTrash } from '@tabler/icons-vue'
 import Button from '~/components/Button.vue'
 import ProxyNodePreview from '~/components/ProxyNodePreview.vue'
 import SubscriptionInfo from '~/components/SubscriptionInfo.vue'
-import { useHostedConfig } from '~/composables/useHostedConfig'
 import { formatTimeFromNow } from '~/utils'
 
 defineProps<{
@@ -18,7 +17,6 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const proxiesStore = useProxiesStore()
-const hostedConfig = useHostedConfig()
 </script>
 
 <template>
@@ -70,7 +68,6 @@ const hostedConfig = useHostedConfig()
           />
         </Button>
         <Button
-          v-if="hostedConfig.available.value"
           class="flex h-9 w-9 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/6 text-base-content/60 transition-all duration-200 hover:-translate-y-px hover:border-error/30 hover:bg-error/15 hover:text-error hover:shadow-lg hover:shadow-error/15 active:translate-y-0"
           :title="t('deleteProxyProvider')"
           @click.stop="emit('delete', provider.name)"

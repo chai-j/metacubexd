@@ -43,6 +43,7 @@ async function copyValue(value: string) {
 }
 
 async function loadStatus() {
+  if (!hosted.available.value) return
   loading.value = true
   errorMessage.value = ''
   try {
@@ -71,9 +72,17 @@ async function writeConfig() {
   }
 }
 
-onMounted(() => {
-  void loadStatus()
-})
+watch(
+  () => hosted.available.value,
+  (available) => {
+    if (available) void loadStatus()
+    else {
+      status.value = null
+      errorMessage.value = ''
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -91,181 +100,204 @@ onMounted(() => {
       </p>
 
       <div
-        v-if="loading && !status"
-        class="flex items-center gap-2 text-sm text-base-content/60"
+        v-if="!hosted.available.value"
+        class="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning"
       >
-        <span class="loading loading-xs loading-spinner" />
-        {{ t('mihomoWebUiLoading') }}
+        <div class="font-medium">{{ t('mihomoWebUiUnavailable') }}</div>
+        <div>{{ t('mihomoWebUiUnavailableHint') }}</div>
+        <a
+          href="http://127.0.0.1:8099/#/config"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex w-fit items-center gap-1 font-medium text-primary hover:underline"
+        >
+          {{ t('mihomoWebUiOpenCompanion') }}: http://127.0.0.1:8099/#/config
+          <IconExternalLink :size="12" />
+        </a>
       </div>
 
-      <template v-else-if="status">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div
-            class="flex flex-col gap-1.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
-          >
-            <div class="text-xs font-medium text-base-content/60">
-              {{ t('mihomoWebUiServiceUrl') }}
+      <template v-else>
+        <div
+          v-if="loading && !status"
+          class="flex items-center gap-2 text-sm text-base-content/60"
+        >
+          <span class="loading loading-xs loading-spinner" />
+          {{ t('mihomoWebUiLoading') }}
+        </div>
+
+        <template v-else-if="status">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div
+              class="flex flex-col gap-1.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
+            >
+              <div class="text-xs font-medium text-base-content/60">
+                {{ t('mihomoWebUiServiceUrl') }}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <a
+                  :href="status.serviceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-w-0 flex-1 truncate font-mono text-sm text-primary hover:underline"
+                >
+                  {{ status.serviceUrl }}
+                </a>
+                <Button
+                  type="button"
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
+                  :title="t('copy')"
+                  @click="copyValue(status.serviceUrl)"
+                >
+                  <IconCopy :size="14" />
+                </Button>
+                <a
+                  :href="status.serviceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
+                  :title="t('mihomoWebUiOpen')"
+                >
+                  <IconExternalLink :size="14" />
+                </a>
+              </div>
+              <p class="text-[0.7rem] leading-relaxed text-base-content/50">
+                {{ t('mihomoWebUiServiceUrlHint') }}
+              </p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <a
-                :href="status.serviceUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="min-w-0 flex-1 truncate font-mono text-sm text-primary hover:underline"
-              >
-                {{ status.serviceUrl }}
-              </a>
-              <Button
-                type="button"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
-                :title="t('copy')"
-                @click="copyValue(status.serviceUrl)"
-              >
-                <IconCopy :size="14" />
-              </Button>
-              <a
-                :href="status.serviceUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
-                :title="t('mihomoWebUiOpen')"
-              >
-                <IconExternalLink :size="14" />
-              </a>
+
+            <div
+              class="flex flex-col gap-1.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
+            >
+              <div class="text-xs font-medium text-base-content/60">
+                {{ t('mihomoWebUiToken') }}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <code class="min-w-0 flex-1 truncate font-mono text-sm">
+                  {{ displayedToken }}
+                </code>
+                <Button
+                  v-if="hasToken"
+                  type="button"
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
+                  :title="
+                    tokenVisible
+                      ? t('mihomoWebUiHideToken')
+                      : t('mihomoWebUiShowToken')
+                  "
+                  @click="tokenVisible = !tokenVisible"
+                >
+                  <IconEyeOff v-if="tokenVisible" :size="14" />
+                  <IconEye v-else :size="14" />
+                </Button>
+                <Button
+                  v-if="hasToken"
+                  type="button"
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
+                  :title="t('copy')"
+                  @click="copyValue(status.token)"
+                >
+                  <IconCopy :size="14" />
+                </Button>
+              </div>
+              <p class="text-[0.7rem] leading-relaxed text-base-content/50">
+                {{ t('mihomoWebUiTokenHint') }}
+              </p>
             </div>
-            <p class="text-[0.7rem] leading-relaxed text-base-content/50">
-              {{ t('mihomoWebUiServiceUrlHint') }}
-            </p>
           </div>
 
           <div
-            class="flex flex-col gap-1.5 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
+            class="flex flex-col gap-3 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
           >
-            <div class="text-xs font-medium text-base-content/60">
-              {{ t('mihomoWebUiToken') }}
-            </div>
-            <div class="flex items-center gap-1.5">
-              <code class="min-w-0 flex-1 truncate font-mono text-sm">
-                {{ displayedToken }}
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-medium text-base-content/70">
+                {{ t('mihomoWebUiCurrentConfig') }}
+              </span>
+              <code class="rounded bg-base-content/5 px-1.5 py-0.5 font-mono">
+                external-ui: {{ status.uiDirName }}
               </code>
-              <Button
-                v-if="hasToken"
-                type="button"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
-                :title="
-                  tokenVisible
-                    ? t('mihomoWebUiHideToken')
-                    : t('mihomoWebUiShowToken')
-                "
-                @click="tokenVisible = !tokenVisible"
+              <span
+                v-if="status.deployed"
+                class="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 font-medium text-success"
               >
-                <IconEyeOff v-if="tokenVisible" :size="14" />
-                <IconEye v-else :size="14" />
-              </Button>
-              <Button
-                v-if="hasToken"
-                type="button"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-primary/15 hover:text-primary"
-                :title="t('copy')"
-                @click="copyValue(status.token)"
-              >
-                <IconCopy :size="14" />
-              </Button>
+                <IconCheck :size="12" />
+                {{ t('mihomoWebUiWritten') }}
+              </span>
             </div>
-            <p class="text-[0.7rem] leading-relaxed text-base-content/50">
-              {{ t('mihomoWebUiTokenHint') }}
-            </p>
+
+            <div class="flex items-center gap-2 text-xs text-base-content/60">
+              <IconFileCode :size="14" class="shrink-0 opacity-60" />
+              <code class="min-w-0 flex-1 truncate font-mono">
+                {{ status.configJsPath }}
+              </code>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                class="flex items-center justify-center gap-1.5 whitespace-nowrap"
+                :loading="applying"
+                :disabled="applying || !status.writable"
+                @click="writeConfig"
+              >
+                {{
+                  applying ? t('mihomoWebUiApplying') : t('mihomoWebUiApply')
+                }}
+              </Button>
+              <span class="text-[0.7rem] leading-relaxed text-base-content/50">
+                {{ t('mihomoWebUiApplyHint') }}
+              </span>
+            </div>
+
+            <div
+              v-if="!status.writable"
+              class="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
+            >
+              <div class="font-medium">{{ t('mihomoWebUiNotWritable') }}</div>
+              <code class="font-mono text-[0.7rem] break-all">
+                sudo chown -R $(whoami) "{{ status.uiDirPath }}"
+              </code>
+            </div>
+
+            <div
+              v-if="saved"
+              class="flex flex-col gap-1 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success"
+            >
+              <div class="font-medium">{{ t('mihomoWebUiSaved') }}</div>
+              <div>
+                {{ t('mihomoWebUiRefreshHint', { url: status.uiUrl }) }}
+              </div>
+            </div>
+
+            <div v-if="status.deployed" class="text-xs">
+              <a
+                :href="status.uiUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-primary hover:underline"
+              >
+                {{ t('mihomoWebUiOpenMihomo') }}: {{ status.uiUrl }}
+                <IconExternalLink :size="12" />
+              </a>
+            </div>
           </div>
-        </div>
+        </template>
 
         <div
-          class="flex flex-col gap-3 rounded-xl border border-base-content/10 bg-base-200/50 p-3"
+          v-if="errorMessage"
+          class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs text-error"
         >
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="font-medium text-base-content/70">
-              {{ t('mihomoWebUiCurrentConfig') }}
-            </span>
-            <code class="rounded bg-base-content/5 px-1.5 py-0.5 font-mono">
-              external-ui: {{ status.uiDirName }}
-            </code>
-            <span
-              v-if="status.deployed"
-              class="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 font-medium text-success"
-            >
-              <IconCheck :size="12" />
-              {{ t('mihomoWebUiWritten') }}
-            </span>
-          </div>
-
-          <div class="flex items-center gap-2 text-xs text-base-content/60">
-            <IconFileCode :size="14" class="shrink-0 opacity-60" />
-            <code class="min-w-0 flex-1 truncate font-mono">
-              {{ status.configJsPath }}
-            </code>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              class="flex items-center justify-center gap-1.5 whitespace-nowrap"
-              :loading="applying"
-              :disabled="applying || !status.writable"
-              @click="writeConfig"
-            >
-              {{ applying ? t('mihomoWebUiApplying') : t('mihomoWebUiApply') }}
-            </Button>
-            <span class="text-[0.7rem] leading-relaxed text-base-content/50">
-              {{ t('mihomoWebUiApplyHint') }}
-            </span>
-          </div>
-
-          <div
-            v-if="!status.writable"
-            class="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
+          <span>{{ errorMessage }}</span>
+          <Button
+            v-if="!status"
+            type="button"
+            class="flex shrink-0 items-center gap-1 text-xs"
+            @click="loadStatus"
           >
-            <div class="font-medium">{{ t('mihomoWebUiNotWritable') }}</div>
-            <code class="font-mono text-[0.7rem] break-all">
-              sudo chown -R $(whoami) "{{ status.uiDirPath }}"
-            </code>
-          </div>
-
-          <div
-            v-if="saved"
-            class="flex flex-col gap-1 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success"
-          >
-            <div class="font-medium">{{ t('mihomoWebUiSaved') }}</div>
-            <div>{{ t('mihomoWebUiRefreshHint', { url: status.uiUrl }) }}</div>
-          </div>
-
-          <div v-if="status.deployed" class="text-xs">
-            <a
-              :href="status.uiUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              {{ t('mihomoWebUiOpenMihomo') }}: {{ status.uiUrl }}
-              <IconExternalLink :size="12" />
-            </a>
-          </div>
+            <IconRefresh :size="13" />
+            {{ t('retry') }}
+          </Button>
         </div>
       </template>
-
-      <div
-        v-if="errorMessage"
-        class="flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs text-error"
-      >
-        <span>{{ errorMessage }}</span>
-        <Button
-          v-if="!status"
-          type="button"
-          class="flex shrink-0 items-center gap-1 text-xs"
-          @click="loadStatus"
-        >
-          <IconRefresh :size="13" />
-          {{ t('retry') }}
-        </Button>
-      </div>
     </div>
   </div>
 </template>

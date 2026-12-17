@@ -29,6 +29,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Compute fork release version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_version="$(node -p "require('./package.json').version")"
+          release_version="${base_version}.${GITHUB_RUN_NUMBER}"
+          tag="v${release_version}"
+          node -e "const fs=require('fs'); for (const f of ['package.json','packages/ui/package.json']) { const p=JSON.parse(fs.readFileSync(f,'utf8')); p.version=process.argv[1]; fs.writeFileSync(f, JSON.stringify(p,null,2)+'\n') }" "$release_version"
+          echo "release_version=${release_version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
       - name: Build UI and hosted server
         env:
           NUXT_APP_BASE_URL: './'
@@ -39,12 +51,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base_version="$(node -p "require('./package.json').version")"
-          release_version="${base_version}.${GITHUB_RUN_NUMBER}"
-          tag="v${release_version}"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "release_version=${release_version}" >> "$GITHUB_OUTPUT"
-          echo "release_tag=${tag}" >> "$GITHUB_OUTPUT"
 
           # Stable asset name for mihomo external-ui-url:
           # https://github.com/chai-j/metacubexd/releases/latest/download/compressed-dist.tgz
@@ -62,7 +68,7 @@ jobs:
       - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.package.outputs.tag }}
+          TAG: ${{ steps.version.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail

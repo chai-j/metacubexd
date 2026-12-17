@@ -503,7 +503,7 @@ const isMasterMode = computed(
 
         <!-- Add Provider Button (hosted companion only) -->
         <Button
-          v-if="activeTab === 'proxyProviders' && hostedConfig.available.value"
+          v-if="activeTab === 'proxyProviders'"
           class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border border-primary/20 bg-primary/10 text-primary transition-all duration-200 hover:bg-primary/20"
           :title="t('addProxyProvider')"
           @click="addProxyProviderModal?.open()"
@@ -1076,7 +1076,6 @@ const isMasterMode = computed(
 
     <ProxyConfigEditor ref="proxyConfigEditor" @saved="onProxyConfigSaved" />
     <AddProxyProviderModal
-      v-if="hostedConfig.available.value"
       ref="addProxyProviderModal"
       @added="onProxyProviderAdded"
     />

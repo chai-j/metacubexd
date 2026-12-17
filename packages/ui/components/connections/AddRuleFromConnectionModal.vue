@@ -83,7 +83,7 @@ const connectionSummary = computed(() => {
 })
 
 async function submit() {
-  if (!canSubmit.value || !hostedConfig.available.value) return
+  if (!canSubmit.value) return
   saving.value = true
   errorMessage.value = ''
   try {

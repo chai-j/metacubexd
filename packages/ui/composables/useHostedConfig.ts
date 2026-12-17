@@ -19,46 +19,87 @@ export function useHostedConfig() {
   const { hasFeature } = useControlInfo()
   const available = computed(() => hasFeature('config-mutations'))
 
-  const previewProxyProvider = (body: {
+  async function requireAvailable(): Promise<void> {
+    if (!available.value) {
+      throw new Error(
+        'metacubexd control API unavailable. Start the metacubexd service and write config.js from the Config page, or open http://127.0.0.1:8099.',
+      )
+    }
+  }
+
+  const previewProxyProvider = async (body: {
     kind: 'protocol' | 'subscription'
     input: string
-  }): Promise<HostedProxyProviderPreview> =>
-    api.previewHostedProxyProvider(body)
+  }): Promise<HostedProxyProviderPreview> => {
+    await requireAvailable()
+    return api.previewHostedProxyProvider(body)
+  }
 
-  const addProxyProvider = (body: HostedProxyProviderInput) =>
-    api.addHostedProxyProvider(body)
+  const addProxyProvider = async (body: HostedProxyProviderInput) => {
+    await requireAvailable()
+    return api.addHostedProxyProvider(body)
+  }
 
-  const deleteProxyProvider = (name: string, removeGroupReferences = false) =>
-    api.deleteHostedProxyProvider(name, removeGroupReferences)
+  const deleteProxyProvider = async (
+    name: string,
+    removeGroupReferences = false,
+  ) => {
+    await requireAvailable()
+    return api.deleteHostedProxyProvider(name, removeGroupReferences)
+  }
 
-  const getRouting = (): Promise<HostedRoutingState> => api.getHostedRouting()
+  const getRouting = async (): Promise<HostedRoutingState> => {
+    await requireAvailable()
+    return api.getHostedRouting()
+  }
 
-  const getMihomoWebUi = (): Promise<HostedMihomoWebUiStatus> =>
-    api.getHostedMihomoWebUi()
+  const getMihomoWebUi = async (): Promise<HostedMihomoWebUiStatus> => {
+    await requireAvailable()
+    return api.getHostedMihomoWebUi()
+  }
 
-  const configureMihomoWebUi = (): Promise<HostedMihomoWebUiStatus> =>
-    api.configureHostedMihomoWebUi()
+  const configureMihomoWebUi = async (): Promise<HostedMihomoWebUiStatus> => {
+    await requireAvailable()
+    return api.configureHostedMihomoWebUi()
+  }
 
-  const addRule = (body: {
+  const addRule = async (body: {
     rule: string
     position?: HostedRulePosition
-  }): Promise<{ rules: string[] }> => api.addHostedRule(body)
+  }): Promise<{ rules: string[] }> => {
+    await requireAvailable()
+    return api.addHostedRule(body)
+  }
 
-  const setRuleOrder = (rules: string[]): Promise<{ rules: string[] }> =>
-    api.setHostedRuleOrder(rules)
+  const setRuleOrder = async (
+    rules: string[],
+  ): Promise<{ rules: string[] }> => {
+    await requireAvailable()
+    return api.setHostedRuleOrder(rules)
+  }
 
-  const addRuleProvider = (body: {
+  const addRuleProvider = async (body: {
     name: string
     provider: HostedRuleProviderInput
     rulePolicy?: string
     position?: HostedRulePosition
-  }) => api.addHostedRuleProvider(body)
+  }) => {
+    await requireAvailable()
+    return api.addHostedRuleProvider(body)
+  }
 
-  const updateRuleProviderPayload = (name: string, payload: string[]) =>
-    api.updateHostedRuleProviderPayload(name, payload)
+  const updateRuleProviderPayload = async (name: string, payload: string[]) => {
+    await requireAvailable()
+    return api.updateHostedRuleProviderPayload(name, payload)
+  }
 
-  const deleteRuleProvider = (name: string, removeReferencingRules = false) =>
-    api.deleteHostedRuleProvider(name, removeReferencingRules)
+  const deleteRuleProvider = async (
+    name: string,
+    removeReferencingRules = false,
+  ) => {
+    await requireAvailable()
+    return api.deleteHostedRuleProvider(name, removeReferencingRules)
+  }
 
   return {
     available,

@@ -445,7 +445,7 @@ async function openFullEditor() {
           </Button>
 
           <Button
-            v-if="activeTab === 'ruleProviders' && hostedConfig.available.value"
+            v-if="activeTab === 'ruleProviders'"
             class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border border-primary/20 bg-primary/10 text-primary transition-all duration-200 hover:bg-primary/20"
             :title="t('addRuleProvider')"
             @click="openAddRuleProvider"
@@ -755,7 +755,6 @@ async function openFullEditor() {
                       {{ item.data.ruleCount }}
                     </div>
                     <Button
-                      v-if="hostedConfig.available.value"
                       class="flex h-7 w-7 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/5 transition-all duration-200 hover:border-primary/30 hover:bg-primary/15 hover:text-primary"
                       :title="t('editRuleProviderPayload')"
                       @click="onEditRuleProviderPayload(item.data.name)"
@@ -763,7 +762,6 @@ async function openFullEditor() {
                       <IconEdit :size="15" />
                     </Button>
                     <Button
-                      v-if="hostedConfig.available.value"
                       class="flex h-7 w-7 items-center justify-center rounded-lg border border-base-content/8 bg-base-content/5 transition-all duration-200 hover:border-error/30 hover:bg-error/15 hover:text-error"
                       :title="t('deleteRuleProvider')"
                       @click="onDeleteRuleProvider(item.data.name)"
@@ -967,12 +965,10 @@ async function openFullEditor() {
     </Modal>
 
     <AddRuleProviderModal
-      v-if="hostedConfig.available.value"
       ref="addRuleProviderModal"
       @saved="onRuleProviderSaved"
     />
     <EditRuleProviderPayloadModal
-      v-if="hostedConfig.available.value"
       ref="editRuleProviderPayloadModal"
       @saved="onRuleProviderSaved"
     />
