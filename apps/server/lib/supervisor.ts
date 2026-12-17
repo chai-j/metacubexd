@@ -40,26 +40,56 @@ function int(value: string | undefined, fallback: number): number {
 
 let generatedHostedToken = ''
 
+export function hostedDataDir(): string {
+  return (
+    process.env.COMPANION_DATA_DIR?.trim() ||
+    join(homedir(), '.config', 'metacubexd')
+  )
+}
+
+export function hostedTokenFile(): string {
+  return join(hostedDataDir(), 'token.json')
+}
+
+function readStoredToken(file: string): string | undefined {
+  if (!existsSync(file)) return undefined
+  try {
+    const raw = readFileSync(file, 'utf8').trim()
+    if (!raw) return undefined
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw) as { token?: unknown }
+      return typeof parsed.token === 'string' && parsed.token.trim()
+        ? parsed.token.trim()
+        : undefined
+    }
+    // Backward compatibility with the old plain-text token file.
+    return raw
+  } catch {
+    return undefined
+  }
+}
+
 function hostedToken(): string {
   if (generatedHostedToken) return generatedHostedToken
   // Persist the auto-generated token so separate Nitro chunks/restarts agree
   // on the same value (config.js injects it; middleware and the hosted router
   // validate it). The file is private to the current user.
-  const dataDir =
-    process.env.COMPANION_DATA_DIR?.trim() ||
-    join(homedir(), '.config', 'metacubexd')
-  const tokenFile = join(dataDir, 'token')
+  const dataDir = hostedDataDir()
+  const tokenFile = hostedTokenFile()
   try {
-    if (existsSync(tokenFile)) {
-      const existing = readFileSync(tokenFile, 'utf8').trim()
-      if (existing) {
-        generatedHostedToken = existing
-        return generatedHostedToken
-      }
+    const existing =
+      readStoredToken(tokenFile) ?? readStoredToken(join(dataDir, 'token'))
+    if (existing) {
+      generatedHostedToken = existing
+      return generatedHostedToken
     }
     mkdirSync(dataDir, { recursive: true })
     const token = randomBytes(24).toString('hex')
-    writeFileSync(tokenFile, token, { mode: 0o600 })
+    writeFileSync(
+      tokenFile,
+      `${JSON.stringify({ token, createdAt: new Date().toISOString() }, null, 2)}\n`,
+      { mode: 0o600 },
+    )
     chmodSync(tokenFile, 0o600)
     generatedHostedToken = token
     return token

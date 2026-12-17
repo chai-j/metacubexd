@@ -1,8 +1,6 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { defineNitroPlugin } from 'nitropack/runtime'
 import { getHostedRuntime } from '../lib/hosted'
-import { getAgent, serverEnv } from '../lib/supervisor'
+import { getAgent, hostedTokenFile, serverEnv } from '../lib/supervisor'
 
 // All-in-One Server: Nitro is otherwise lazy — the agent only acts on
 // /api/control requests — so without this the Bundled Kernel never spawns and
@@ -31,11 +29,7 @@ export default defineNitroPlugin((nitroApp) => {
     console.log(
       `[hosted] webui via mihomo: ${runtime.defaultBackendURL}/ui/ (after external-ui setup)`,
     )
-    const tokenFile = join(
-      process.env.COMPANION_DATA_DIR?.trim() ||
-        join(homedir(), '.config', 'metacubexd'),
-      'token',
-    )
+    const tokenFile = hostedTokenFile()
     console.log(
       `[hosted] token file: ${tokenFile} (run \`metacubexd info\` for URL and token)`,
     )

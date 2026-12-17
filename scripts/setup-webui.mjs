@@ -66,14 +66,31 @@ function getToken() {
   const dataDir =
     process.env.COMPANION_DATA_DIR?.trim() ||
     join(homedir(), '.config', 'metacubexd')
-  const tokenFile = join(dataDir, 'token')
-  if (existsSync(tokenFile)) {
-    const existing = readFileSync(tokenFile, 'utf8').trim()
-    if (existing) return existing
+  const tokenFile = join(dataDir, 'token.json')
+  for (const file of [tokenFile, join(dataDir, 'token')]) {
+    if (!existsSync(file)) continue
+    const raw = readFileSync(file, 'utf8').trim()
+    if (!raw) continue
+    if (raw.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(raw)
+        if (typeof parsed.token === 'string' && parsed.token.trim()) {
+          return parsed.token.trim()
+        }
+      } catch {
+        // ignore malformed JSON and try next file
+      }
+    } else {
+      return raw
+    }
   }
   mkdirSync(dataDir, { recursive: true })
   const token = randomBytes(24).toString('hex')
-  writeFileSync(tokenFile, token, { mode: 0o600 })
+  writeFileSync(
+    tokenFile,
+    `${JSON.stringify({ token, createdAt: new Date().toISOString() }, null, 2)}\n`,
+    { mode: 0o600 },
+  )
   chmodSync(tokenFile, 0o600)
   return token
 }
