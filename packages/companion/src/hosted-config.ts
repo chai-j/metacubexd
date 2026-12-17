@@ -13,8 +13,10 @@ import type {
   RuleInsertPosition,
   RuleProviderInput,
 } from './types'
+import { existsSync } from 'node:fs'
 import {
   chmod,
+  cp,
   mkdir,
   readdir,
   readFile,
@@ -24,7 +26,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import {
   applyPatch,
   hashConfigValue,
@@ -41,10 +43,12 @@ import {
 import {
   addProxyProvider,
   addRuleProvider,
+  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
+  getMihomoWebUiSettings,
   getProxyProviderNames,
   getRuleProviderNames,
   getRuleProviders,
@@ -171,6 +175,21 @@ export interface HostedConfigServiceOptions {
   publicBaseUrl?: string
   subscriptionOptions?: Omit<FetchSubscriptionOptions, 'fetch'>
   maxBackups?: number
+  /** Built static UI directory bundled with the companion installation. */
+  uiDist?: string
+}
+
+export interface MihomoWebUiStatus {
+  serviceUrl: string
+  controlBase: string
+  token: string
+  mihomoApiUrl: string
+  externalUi?: string
+  externalUiUrl?: string
+  uiDistAvailable: boolean
+  uiUrl: string
+  deployed: boolean
+  restartRequired?: boolean
 }
 
 function diagnosticKey(diagnostic: ConfigDiagnostic): string {
@@ -239,6 +258,7 @@ export class HostedConfigService {
   private readonly subscriptionOptions: Omit<FetchSubscriptionOptions, 'fetch'>
   private readonly fallbackPublicBaseUrl?: string
   private readonly maxBackups: number
+  private readonly uiDist?: string
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(options: HostedConfigServiceOptions) {
@@ -253,6 +273,11 @@ export class HostedConfigService {
     this.subscriptionOptions = options.subscriptionOptions ?? {}
     this.fallbackPublicBaseUrl = options.publicBaseUrl
     this.maxBackups = options.maxBackups ?? 20
+    this.uiDist = options.uiDist ? resolve(options.uiDist) : undefined
+  }
+
+  get mihomoApiUrl(): string {
+    return this.api.baseUrl
   }
 
   private runExclusive<T>(task: () => Promise<T>): Promise<T> {
@@ -721,6 +746,98 @@ export class HostedConfigService {
   async convertSubscription(input: string): Promise<string> {
     const { proxies } = await this.loadSubscription(input)
     return stringify({ proxies }, { lineWidth: 0 })
+  }
+
+  private hasUiDist(): boolean {
+    return Boolean(this.uiDist && existsSync(join(this.uiDist, 'index.html')))
+  }
+
+  async getMihomoWebUiStatus(input: {
+    serviceUrl: string
+    token: string
+  }): Promise<MihomoWebUiStatus> {
+    const raw = await this.readRaw()
+    const settings = getMihomoWebUiSettings(raw)
+    const serviceUrl = input.serviceUrl.replace(/\/+$/, '')
+    let deployed = false
+    if (
+      settings.externalUi &&
+      /^[\w.-]+$/.test(settings.externalUi) &&
+      settings.externalUi !== '.' &&
+      settings.externalUi !== '..'
+    ) {
+      try {
+        const configJs = await readFile(
+          join(this.homeDir, settings.externalUi, 'config.js'),
+          'utf8',
+        )
+        deployed =
+          configJs.includes('controlBase') &&
+          configJs.includes(`${serviceUrl}/api/control`)
+      } catch {
+        deployed = false
+      }
+    }
+    return {
+      serviceUrl,
+      controlBase: `${serviceUrl}/api/control`,
+      token: input.token,
+      mihomoApiUrl: this.api.baseUrl,
+      externalUi: settings.externalUi,
+      externalUiUrl: settings.externalUiUrl,
+      uiDistAvailable: this.hasUiDist(),
+      uiUrl: `${this.api.baseUrl}/ui/`,
+      deployed,
+    }
+  }
+
+  async configureMihomoWebUi(input: {
+    externalUi: string
+    serviceUrl: string
+    token: string
+  }): Promise<MihomoWebUiStatus & { kernel: HostedKernelState }> {
+    const externalUi = input.externalUi.trim()
+    if (
+      !externalUi ||
+      externalUi === '.' ||
+      externalUi === '..' ||
+      !/^[\w.-]+$/.test(externalUi)
+    ) {
+      throw new HostedConfigError(
+        'external-ui must be a simple directory name (letters, digits, dot, underscore or dash)',
+      )
+    }
+    if (!this.uiDist || !this.hasUiDist()) {
+      throw new HostedConfigError(
+        'built WebUI files are not available in this companion installation',
+        500,
+      )
+    }
+    const serviceUrl = input.serviceUrl.replace(/\/+$/, '')
+    const targetDir = resolve(this.homeDir, externalUi)
+    if (!targetDir.startsWith(`${resolve(this.homeDir)}${sep}`)) {
+      throw new HostedConfigError('external-ui directory escapes mihomo home')
+    }
+    await cp(this.uiDist, targetDir, { recursive: true, force: true })
+    const runtimeConfig = {
+      defaultBackendURL: this.api.baseUrl,
+      controlBase: `${serviceUrl}/api/control`,
+      controlToken: input.token,
+    }
+    await writeFile(
+      join(targetDir, 'config.js'),
+      `window.__METACUBEXD_CONFIG__ = ${JSON.stringify(runtimeConfig)}\n`,
+      'utf8',
+    )
+    const result = await this.mutateConfig((yaml) => ({
+      yaml: configureMihomoWebUi(yaml, externalUi),
+      result: {},
+    }))
+    const status = await this.getMihomoWebUiStatus({
+      serviceUrl,
+      token: input.token,
+    })
+    return { ...status, restartRequired: true, kernel: result.kernel }
   }
 
   async deleteProxyProvider(

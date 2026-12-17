@@ -239,6 +239,13 @@ describe('composables/useControlApi methods', () => {
     )
     await api.getHostedRouting()
     expect(get).toHaveBeenCalledWith('hosted/routing')
+    await api.getHostedMihomoWebUi()
+    expect(get).toHaveBeenCalledWith('hosted/mihomo-webui')
+    await api.configureHostedMihomoWebUi('ui-fork')
+    expect(post).toHaveBeenCalledWith(
+      'hosted/mihomo-webui',
+      expect.objectContaining({ json: { externalUi: 'ui-fork' } }),
+    )
   })
 
   it('duplicateProfile() POSTs profiles/:id/duplicate', async () => {

@@ -386,6 +386,39 @@ export function createHostedControlApp(options: HostedControlAppOptions) {
     ),
   )
 
+  router.get(
+    `${CONTROL_PREFIX}/hosted/mihomo-webui`,
+    defineEventHandler(async (event) =>
+      withHostedErrors(async () => {
+        const serviceUrl =
+          requestPublicBaseUrl(event, publicBaseUrl) ||
+          `http://127.0.0.1:${process.env.PORT || process.env.NITRO_PORT || 8099}`
+        return service.getMihomoWebUiStatus({
+          serviceUrl,
+          token: token ?? '',
+        })
+      }),
+    ),
+  )
+
+  router.post(
+    `${CONTROL_PREFIX}/hosted/mihomo-webui`,
+    defineEventHandler(async (event) =>
+      withHostedErrors(async () => {
+        const body = await readObjectBody(event)
+        const externalUi = optionalString(body, 'externalUi') || 'ui-fork'
+        const serviceUrl =
+          requestPublicBaseUrl(event, publicBaseUrl) ||
+          `http://127.0.0.1:${process.env.PORT || process.env.NITRO_PORT || 8099}`
+        return service.configureMihomoWebUi({
+          externalUi,
+          serviceUrl,
+          token: token ?? '',
+        })
+      }),
+    ),
+  )
+
   router.post(
     `${CONTROL_PREFIX}/hosted/proxy-providers/preview`,
     defineEventHandler(async (event) =>

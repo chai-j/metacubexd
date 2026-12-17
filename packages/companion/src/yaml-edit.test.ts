@@ -3,10 +3,12 @@ import { parse } from 'yaml'
 import {
   addProxyProvider,
   addRuleProvider,
+  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
+  getMihomoWebUiSettings,
   getProxyProviderNames,
   getRuleProviderNames,
   getRuleProviders,
@@ -231,6 +233,28 @@ describe('yaml-edit', () => {
     expect(parsed['proxy-groups'][2]?.proxies).toEqual(['DIRECT'])
     expect(deleted.yaml).toContain('<<: *RD')
     expect(() => deleteProxyProvider(withGroups, 'missing')).toThrow(
+      YamlEditError,
+    )
+  })
+
+  it('configures external-ui and removes external-ui-url while preserving the rest', () => {
+    const withUi = `external-ui: ui
+external-ui-url: https://example.test/ui.tgz
+rules:
+  - MATCH,DIRECT
+`
+    expect(getMihomoWebUiSettings(withUi)).toEqual({
+      externalUi: 'ui',
+      externalUiUrl: 'https://example.test/ui.tgz',
+    })
+    const next = configureMihomoWebUi(withUi, 'ui-fork')
+    expect(getMihomoWebUiSettings(next)).toEqual({
+      externalUi: 'ui-fork',
+      externalUiUrl: undefined,
+    })
+    expect(next).toContain('rules:')
+    expect(next).not.toContain('external-ui-url')
+    expect(() => configureMihomoWebUi(withUi, '../escape')).toThrow(
       YamlEditError,
     )
   })

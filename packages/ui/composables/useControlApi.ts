@@ -78,6 +78,20 @@ export interface HostedRuleProviderInput {
 
 export type HostedRulePosition = 'top' | 'before-match' | 'bottom'
 
+export interface HostedMihomoWebUiStatus {
+  serviceUrl: string
+  controlBase: string
+  token: string
+  mihomoApiUrl: string
+  externalUi?: string
+  externalUiUrl?: string
+  uiDistAvailable: boolean
+  uiUrl: string
+  deployed: boolean
+  restartRequired?: boolean
+  kernel?: KernelState
+}
+
 export function resolveControlConfig(): ControlConfig {
   const w = typeof window !== 'undefined' ? window : undefined
   const bridge = w?.metacubexd?.control
@@ -134,6 +148,15 @@ export function useControlApi() {
     // Hosted companion config mutations (capability-gated 'config-mutations').
     getHostedRouting: () =>
       client.get('hosted/routing').json<HostedRoutingState>(),
+    getHostedMihomoWebUi: () =>
+      client.get('hosted/mihomo-webui').json<HostedMihomoWebUiStatus>(),
+    configureHostedMihomoWebUi: (externalUi: string) =>
+      client
+        .post('hosted/mihomo-webui', {
+          json: { externalUi },
+          timeout: 90_000,
+        })
+        .json<HostedMihomoWebUiStatus>(),
     previewHostedProxyProvider: (body: {
       kind: 'protocol' | 'subscription'
       input: string

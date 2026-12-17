@@ -3,9 +3,11 @@ import type { Config } from '~/types'
 import AppearanceSettingsSection from '~/components/config/AppearanceSettingsSection.vue'
 import CoreActionsCard from '~/components/config/CoreActionsCard.vue'
 import DnsQueryCard from '~/components/config/DnsQueryCard.vue'
+import MihomoWebUiCard from '~/components/config/MihomoWebUiCard.vue'
 import RecommendationSettingsSection from '~/components/config/RecommendationSettingsSection.vue'
 import SettingsBackupSection from '~/components/config/SettingsBackupSection.vue'
 import { PORT_FIELDS, useGeneralConfig } from '~/composables/useGeneralConfig'
+import { useHostedConfig } from '~/composables/useHostedConfig'
 import {
   useConfigQuery,
   useUpdateConfigMutation,
@@ -24,6 +26,7 @@ const router = useRouter()
 const configStore = useConfigStore()
 const endpointStore = useEndpointStore()
 const proxiesStore = useProxiesStore()
+const hostedConfig = useHostedConfig()
 
 const runtimeConfig = useRuntimeConfig()
 
@@ -881,6 +884,8 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
         </div>
 
         <CoreActionsCard :is-sing-box="isSingBox" />
+
+        <MihomoWebUiCard v-if="hostedConfig.available.value" />
 
         <DnsSettingsPanel
           v-if="!isSingBox"

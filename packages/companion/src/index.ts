@@ -15,6 +15,7 @@ export type {
   HostedProfileEditorPreview,
   HostedProfileEditorSnapshot,
   HostedProfileMeta,
+  MihomoWebUiStatus,
   ProxyProviderPreview,
 } from './hosted-config'
 export {
@@ -60,10 +61,12 @@ export type {
 export {
   addProxyProvider,
   addRuleProvider,
+  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,
   findRuleProviderRuleIndices,
+  getMihomoWebUiSettings,
   getProxyProviderNames,
   getRuleProviderNames,
   getRuleProviders,

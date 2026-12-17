@@ -1,3 +1,5 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { defineNitroPlugin } from 'nitropack/runtime'
 import { getHostedRuntime } from '../lib/hosted'
 import { getAgent, serverEnv } from '../lib/supervisor'
@@ -28,6 +30,14 @@ export default defineNitroPlugin((nitroApp) => {
     console.log(`[hosted] mihomo API: ${runtime.defaultBackendURL}`)
     console.log(
       `[hosted] webui via mihomo: ${runtime.defaultBackendURL}/ui/ (after external-ui setup)`,
+    )
+    const tokenFile = join(
+      process.env.COMPANION_DATA_DIR?.trim() ||
+        join(homedir(), '.config', 'metacubexd-companion'),
+      'token',
+    )
+    console.log(
+      `[hosted] token file: ${tokenFile} (run \`metacubexd-companion info\` for URL and token)`,
     )
     return
   }

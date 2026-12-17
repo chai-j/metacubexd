@@ -14,6 +14,7 @@
   - 删除提供者；如果仍被规则引用，会提示并可选同时删除引用规则。
   - 对 `inline` 提供者可编辑 payload（增删条目）。
 - **连接 → 添加为规则**：点击任意连接打开详情，点击“添加为规则”，按连接的主机/目标 IP/进程/端口/网络预填规则，可改类型、策略和插入位置（默认 `MATCH` 之前）。
+- **配置 → mihomo WebUI 接入**：在配置页直接查看伴侣服务地址、控制 Token（可显示/复制），一键把 UI 部署到 mihomo 的 `external-ui` 目录、生成带 `controlBase`/`controlToken` 的 `config.js`，并把 `config.yaml` 的 `external-ui` 指向该目录（同时移除 `external-ui-url`）。
 
 ## 构建与启动
 
@@ -58,11 +59,19 @@ brew install metacubexd-companion
 brew services start metacubexd-companion
 ```
 
-默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。安装后可以用下面的命令把 WebUI 部署到 mihomo 的 `external-ui` 目录：
+默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。查看服务地址、Token 和配置路径：
+
+```bash
+metacubexd-companion info
+```
+
+安装后可以用下面的命令把 WebUI 部署到 mihomo 的 `external-ui` 目录（也可以直接在配置页的“mihomo WebUI 接入”卡片中操作）：
 
 ```bash
 metacubexd-companion-setup-webui --dir /opt/homebrew/etc/mihomo/ui-fork
 ```
+
+Homebrew 的 `brew services start/restart` 不支持自定义命令输出；服务地址也会写入 `brew info` 的 caveats 和服务日志 `/opt/homebrew/var/log/metacubexd-companion.log`，需要查看完整地址/Token 时运行 `metacubexd-companion info`。
 
 ## 配置修改的安全保证
 

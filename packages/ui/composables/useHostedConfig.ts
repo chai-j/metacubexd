@@ -1,4 +1,5 @@
 import type {
+  HostedMihomoWebUiStatus,
   HostedProxyProviderInput,
   HostedProxyProviderPreview,
   HostedRoutingState,
@@ -32,6 +33,14 @@ export function useHostedConfig() {
 
   const getRouting = (): Promise<HostedRoutingState> => api.getHostedRouting()
 
+  const getMihomoWebUi = (): Promise<HostedMihomoWebUiStatus> =>
+    api.getHostedMihomoWebUi()
+
+  const configureMihomoWebUi = (
+    externalUi: string,
+  ): Promise<HostedMihomoWebUiStatus> =>
+    api.configureHostedMihomoWebUi(externalUi)
+
   const addRule = (body: {
     rule: string
     position?: HostedRulePosition
@@ -59,6 +68,8 @@ export function useHostedConfig() {
     addProxyProvider,
     deleteProxyProvider,
     getRouting,
+    getMihomoWebUi,
+    configureMihomoWebUi,
     addRule,
     setRuleOrder,
     addRuleProvider,

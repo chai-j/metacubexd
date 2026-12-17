@@ -6,6 +6,8 @@ const api = {
   addHostedProxyProvider: vi.fn(),
   deleteHostedProxyProvider: vi.fn(),
   getHostedRouting: vi.fn(),
+  getHostedMihomoWebUi: vi.fn(),
+  configureHostedMihomoWebUi: vi.fn(),
   addHostedRule: vi.fn(),
   setHostedRuleOrder: vi.fn(),
   addHostedRuleProvider: vi.fn(),
@@ -77,5 +79,9 @@ describe('useHostedConfig', () => {
     expect(api.deleteHostedRuleProvider).toHaveBeenCalledWith('Mine', true)
     await hosted.getRouting()
     expect(api.getHostedRouting).toHaveBeenCalled()
+    await hosted.getMihomoWebUi()
+    expect(api.getHostedMihomoWebUi).toHaveBeenCalled()
+    await hosted.configureMihomoWebUi('ui-fork')
+    expect(api.configureHostedMihomoWebUi).toHaveBeenCalledWith('ui-fork')
   })
 })
