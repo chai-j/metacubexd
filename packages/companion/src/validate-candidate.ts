@@ -62,7 +62,7 @@ function runExecFile(
 export function createMihomoValidator(options: MihomoValidatorOptions) {
   const timeoutMs = options.timeoutMs ?? 20_000
   return async (yaml: string): Promise<CandidateValidationResult> => {
-    const directory = options.tempDir ?? join(tmpdir(), 'metacubexd-companion')
+    const directory = options.tempDir ?? join(tmpdir(), 'metacubexd')
     await mkdir(directory, { recursive: true })
     const candidate = join(
       directory,

@@ -65,7 +65,7 @@ function getToken() {
   if (explicit) return explicit
   const dataDir =
     process.env.COMPANION_DATA_DIR?.trim() ||
-    join(homedir(), '.config', 'metacubexd-companion')
+    join(homedir(), '.config', 'metacubexd')
   const tokenFile = join(dataDir, 'token')
   if (existsSync(tokenFile)) {
     const existing = readFileSync(tokenFile, 'utf8').trim()
@@ -97,7 +97,7 @@ const backendUrl = (arg('backend-url') || readBackendUrl(configPath)).replace(
 const uiDist = findUiDist()
 if (!uiDist) {
   console.error(
-    'Built UI not found. Run `pnpm build:ui` first (or install metacubexd-companion from Homebrew).',
+    'Built UI not found. Run `pnpm build:ui` first (or install metacubexd from Homebrew).',
   )
   process.exit(1)
 }

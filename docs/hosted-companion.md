@@ -54,19 +54,19 @@ sudo chown -R $(whoami) /opt/homebrew/etc/mihomo/ui
 
 ```bash
 brew tap chai-j/tap
-brew install metacubexd-companion
-brew services start metacubexd-companion
+brew install metacubexd
+brew services start metacubexd
 ```
 
 默认运行在 `http://127.0.0.1:8099`，自动读取 `/opt/homebrew/etc/mihomo/config.yaml`；如需修改可通过 `MIHOMO_CONFIG` / `MIHOMO_HOME` / `PORT` 环境变量或包装脚本调整。查看服务地址、Token 和配置路径：
 
 ```bash
-metacubexd-companion info
+metacubexd info
 ```
 
 要启用 mihomo WebUI 的配置编辑功能，打开 `http://127.0.0.1:8099` 的配置页，使用“mihomo WebUI 接入”卡片的 **写入 config.js** 即可（只更新当前 `external-ui` 目录的 `config.js`）。
 
-Homebrew 的 `brew services start/restart` 不支持自定义命令输出；服务地址也会写入 `brew info` 的 caveats 和服务日志 `/opt/homebrew/var/log/metacubexd-companion.log`，需要查看完整地址/Token 时运行 `metacubexd-companion info`。
+Homebrew 的 `brew services start/restart` 不支持自定义命令输出；服务地址也会写入 `brew info` 的 caveats 和服务日志 `/opt/homebrew/var/log/metacubexd.log`，需要查看完整地址/Token 时运行 `metacubexd info`。
 
 ## 配置修改的安全保证
 
@@ -74,7 +74,7 @@ Homebrew 的 `brew services start/restart` 不支持自定义命令输出；服�
 
 1. 先做 YAML 结构校验，并只拦截新引入的错误；
 2. 用 `mihomo -t -d <home> -f <temp>` 验证候选配置（找不到 mihomo 二进制时跳过此步）；
-3. 将旧配置备份到 `~/.config/metacubexd-companion/backups/`（保留最近 20 份）；
+3. 将旧配置备份到 `~/.config/metacubexd/backups/`（保留最近 20 份）；
 4. 原子写入 `config.yaml`；
 5. 调用 `PUT /configs?force=true` 重载配置，不重启内核；
 6. 如果重载失败，自动恢复旧配置并尝试重载旧配置。
@@ -92,7 +92,7 @@ YAML 编辑基于 AST，只改目标条目，现有的 `x-common` 锚点/合并�
 | `MIHOMO_BIN`           | 可选；`mihomo -t` 验证用的二进制，默认自动查找 `/opt/homebrew/bin/mihomo` 等 |
 | `PORT` / `HOST`        | 伴侣监听地址，默认 `8099` / `127.0.0.1`                                      |
 | `COMPANION_PUBLIC_URL` | 可选；生成订阅转换 URL 时使用的外部地址                                      |
-| `COMPANION_DATA_DIR`   | 可选；自动生成的 token 文件目录，默认 `~/.config/metacubexd-companion`       |
+| `COMPANION_DATA_DIR`   | 可选；自动生成的 token 文件目录，默认 `~/.config/metacubexd`                 |
 | `COMPANION_BACKUP_DIR` | 可选；配置备份目录                                                           |
 
 ## 注意事项

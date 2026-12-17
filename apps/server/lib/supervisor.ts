@@ -47,7 +47,7 @@ function hostedToken(): string {
   // validate it). The file is private to the current user.
   const dataDir =
     process.env.COMPANION_DATA_DIR?.trim() ||
-    join(homedir(), '.config', 'metacubexd-companion')
+    join(homedir(), '.config', 'metacubexd')
   const tokenFile = join(dataDir, 'token')
   try {
     if (existsSync(tokenFile)) {

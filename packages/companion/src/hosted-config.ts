@@ -265,8 +265,7 @@ export class HostedConfigService {
     this.homeDir = resolve(options.homeDir ?? dirname(this.configPath))
     this.api = options.api
     this.backupDir =
-      options.backupDir ??
-      join(homedir(), '.config', 'metacubexd-companion', 'backups')
+      options.backupDir ?? join(homedir(), '.config', 'metacubexd', 'backups')
     this.validateCandidate = options.validateCandidate
     this.fetchImpl = options.fetch
     this.subscriptionOptions = options.subscriptionOptions ?? {}

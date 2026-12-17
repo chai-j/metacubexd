@@ -33,11 +33,11 @@ export default defineNitroPlugin((nitroApp) => {
     )
     const tokenFile = join(
       process.env.COMPANION_DATA_DIR?.trim() ||
-        join(homedir(), '.config', 'metacubexd-companion'),
+        join(homedir(), '.config', 'metacubexd'),
       'token',
     )
     console.log(
-      `[hosted] token file: ${tokenFile} (run \`metacubexd-companion info\` for URL and token)`,
+      `[hosted] token file: ${tokenFile} (run \`metacubexd info\` for URL and token)`,
     )
     return
   }

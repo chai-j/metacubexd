@@ -51,13 +51,13 @@ jobs:
           tar -czf compressed-dist.tgz -C packages/ui/.output/public .
 
           rm -rf /tmp/mcxd-package
-          mkdir -p /tmp/mcxd-package/metacubexd-companion/scripts
-          cp -R apps/server/.output/server /tmp/mcxd-package/metacubexd-companion/server
-          cp -R apps/server/.output/public /tmp/mcxd-package/metacubexd-companion/public
-          cp scripts/setup-webui.mjs scripts/hosted.mjs /tmp/mcxd-package/metacubexd-companion/scripts/
-          cp LICENSE /tmp/mcxd-package/metacubexd-companion/ 2>/dev/null || true
-          tar -czf metacubexd-companion.tar.gz -C /tmp/mcxd-package metacubexd-companion
-          ls -lh compressed-dist.tgz metacubexd-companion.tar.gz
+          mkdir -p /tmp/mcxd-package/metacubexd/scripts
+          cp -R apps/server/.output/server /tmp/mcxd-package/metacubexd/server
+          cp -R apps/server/.output/public /tmp/mcxd-package/metacubexd/public
+          cp scripts/setup-webui.mjs scripts/hosted.mjs /tmp/mcxd-package/metacubexd/scripts/
+          cp LICENSE /tmp/mcxd-package/metacubexd/ 2>/dev/null || true
+          tar -czf metacubexd.tar.gz -C /tmp/mcxd-package metacubexd
+          ls -lh compressed-dist.tgz metacubexd.tar.gz
 
       - name: Create or update GitHub release
         env:
@@ -67,12 +67,12 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" compressed-dist.tgz metacubexd-companion.tar.gz \
+            gh release upload "$TAG" compressed-dist.tgz metacubexd.tar.gz \
               --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" compressed-dist.tgz metacubexd-companion.tar.gz \
+            gh release create "$TAG" compressed-dist.tgz metacubexd.tar.gz \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "MetaCubeXD Companion ${TAG#v}" \
-              --notes "Auto-built from ${GITHUB_SHA}. Assets: compressed-dist.tgz (static UI for mihomo external-ui-url) and metacubexd-companion.tar.gz (Homebrew service package)."
+              --title "MetaCubeXD ${TAG#v}" \
+              --notes "Auto-built from ${GITHUB_SHA}. Assets: compressed-dist.tgz (static UI for mihomo external-ui-url) and metacubexd.tar.gz (Homebrew service package)."
           fi
