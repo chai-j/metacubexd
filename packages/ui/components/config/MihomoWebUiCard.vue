@@ -6,6 +6,7 @@ import {
   IconExternalLink,
   IconEye,
   IconEyeOff,
+  IconFileCode,
   IconGlobe,
   IconRefresh,
 } from '@tabler/icons-vue'
@@ -18,8 +19,6 @@ const { t } = useI18n()
 const hosted = useHostedConfig()
 
 const status = ref<HostedMihomoWebUiStatus | null>(null)
-const uiName = ref('ui-fork')
-const uiNameTouched = ref(false)
 const loading = ref(false)
 const applying = ref(false)
 const errorMessage = ref('')
@@ -47,14 +46,7 @@ async function loadStatus() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const next = await hosted.getMihomoWebUi()
-    status.value = next
-    if (!uiNameTouched.value) {
-      uiName.value =
-        next.externalUi && next.externalUi !== 'ui'
-          ? next.externalUi
-          : 'ui-fork'
-    }
+    status.value = await hosted.getMihomoWebUi()
   } catch (error) {
     errorMessage.value = controlErrorMessage(error)
   } finally {
@@ -62,28 +54,18 @@ async function loadStatus() {
   }
 }
 
-watch(uiName, () => {
-  uiNameTouched.value = true
-  saved.value = false
-})
-
-async function applyWebUi() {
+async function writeConfig() {
   if (applying.value) return
-  const name = uiName.value.trim()
-  if (!name || name === '.' || name === '..' || !/^[\w.-]+$/.test(name)) {
-    errorMessage.value = t('mihomoWebUiInvalidName')
-    return
-  }
   applying.value = true
   errorMessage.value = ''
   saved.value = false
   try {
-    const next = await hosted.configureMihomoWebUi(name)
-    status.value = next
+    status.value = await hosted.configureMihomoWebUi()
     saved.value = true
     toast.success(t('mihomoWebUiSaved'))
   } catch (error) {
     errorMessage.value = controlErrorMessage(error)
+    await loadStatus()
   } finally {
     applying.value = false
   }
@@ -204,72 +186,56 @@ onMounted(() => {
               {{ t('mihomoWebUiCurrentConfig') }}
             </span>
             <code class="rounded bg-base-content/5 px-1.5 py-0.5 font-mono">
-              external-ui: {{ status.externalUi || t('mihomoWebUiNotSet') }}
-            </code>
-            <code class="rounded bg-base-content/5 px-1.5 py-0.5 font-mono">
-              external-ui-url:
-              {{
-                status.externalUiUrl
-                  ? t('mihomoWebUiUrlWillRemove')
-                  : t('mihomoWebUiNotSet')
-              }}
+              external-ui: {{ status.uiDirName }}
             </code>
             <span
               v-if="status.deployed"
               class="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 font-medium text-success"
             >
               <IconCheck :size="12" />
-              {{ t('mihomoWebUiDeployed') }}
+              {{ t('mihomoWebUiWritten') }}
             </span>
           </div>
 
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <label
-                class="text-xs font-medium text-base-content/60"
-                for="mihomo-webui-dir"
-              >
-                {{ t('mihomoWebUiDirLabel') }}
-              </label>
-              <input
-                id="mihomo-webui-dir"
-                v-model="uiName"
-                type="text"
-                spellcheck="false"
-                autocomplete="off"
-                class="input-bordered input w-full font-mono input-sm"
-                placeholder="ui-fork"
-              />
-            </div>
+          <div class="flex items-center gap-2 text-xs text-base-content/60">
+            <IconFileCode :size="14" class="shrink-0 opacity-60" />
+            <code class="min-w-0 flex-1 truncate font-mono">
+              {{ status.configJsPath }}
+            </code>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               class="flex items-center justify-center gap-1.5 whitespace-nowrap"
               :loading="applying"
-              :disabled="applying || !status.uiDistAvailable"
-              @click="applyWebUi"
+              :disabled="applying || !status.writable"
+              @click="writeConfig"
             >
               {{ applying ? t('mihomoWebUiApplying') : t('mihomoWebUiApply') }}
             </Button>
+            <span class="text-[0.7rem] leading-relaxed text-base-content/50">
+              {{ t('mihomoWebUiApplyHint') }}
+            </span>
           </div>
 
-          <p class="text-[0.7rem] leading-relaxed text-base-content/50">
-            {{ t('mihomoWebUiDirHint') }}
-          </p>
+          <div
+            v-if="!status.writable"
+            class="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
+          >
+            <div class="font-medium">{{ t('mihomoWebUiNotWritable') }}</div>
+            <code class="font-mono text-[0.7rem] break-all">
+              sudo chown -R $(whoami) "{{ status.uiDirPath }}"
+            </code>
+          </div>
 
           <div
             v-if="saved"
             class="flex flex-col gap-1 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success"
           >
             <div class="font-medium">{{ t('mihomoWebUiSaved') }}</div>
-            <div>{{ t('mihomoWebUiRestartHint', { url: status.uiUrl }) }}</div>
+            <div>{{ t('mihomoWebUiRefreshHint', { url: status.uiUrl }) }}</div>
           </div>
-          <p v-else class="text-[0.7rem] leading-relaxed text-base-content/50">
-            {{ t('mihomoWebUiApplyHint') }}
-          </p>
-
-          <p v-if="!status.uiDistAvailable" class="text-xs text-warning">
-            {{ t('mihomoWebUiNoDist') }}
-          </p>
 
           <div v-if="status.deployed" class="text-xs">
             <a

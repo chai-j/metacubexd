@@ -85,11 +85,13 @@ export interface HostedMihomoWebUiStatus {
   mihomoApiUrl: string
   externalUi?: string
   externalUiUrl?: string
-  uiDistAvailable: boolean
+  uiDirName: string
+  uiDirPath: string
+  configJsPath: string
+  configJsExists: boolean
+  writable: boolean
   uiUrl: string
   deployed: boolean
-  restartRequired?: boolean
-  kernel?: KernelState
 }
 
 export function resolveControlConfig(): ControlConfig {
@@ -150,10 +152,10 @@ export function useControlApi() {
       client.get('hosted/routing').json<HostedRoutingState>(),
     getHostedMihomoWebUi: () =>
       client.get('hosted/mihomo-webui').json<HostedMihomoWebUiStatus>(),
-    configureHostedMihomoWebUi: (externalUi: string) =>
+    configureHostedMihomoWebUi: () =>
       client
         .post('hosted/mihomo-webui', {
-          json: { externalUi },
+          json: {},
           timeout: 90_000,
         })
         .json<HostedMihomoWebUiStatus>(),

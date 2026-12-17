@@ -3,7 +3,6 @@ import { parse } from 'yaml'
 import {
   addProxyProvider,
   addRuleProvider,
-  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,
@@ -237,7 +236,7 @@ describe('yaml-edit', () => {
     )
   })
 
-  it('configures external-ui and removes external-ui-url while preserving the rest', () => {
+  it('reads external-ui and external-ui-url without changing the config', () => {
     const withUi = `external-ui: ui
 external-ui-url: https://example.test/ui.tgz
 rules:
@@ -247,15 +246,9 @@ rules:
       externalUi: 'ui',
       externalUiUrl: 'https://example.test/ui.tgz',
     })
-    const next = configureMihomoWebUi(withUi, 'ui-fork')
-    expect(getMihomoWebUiSettings(next)).toEqual({
-      externalUi: 'ui-fork',
+    expect(getMihomoWebUiSettings('rules:\n  - MATCH,DIRECT\n')).toEqual({
+      externalUi: undefined,
       externalUiUrl: undefined,
     })
-    expect(next).toContain('rules:')
-    expect(next).not.toContain('external-ui-url')
-    expect(() => configureMihomoWebUi(withUi, '../escape')).toThrow(
-      YamlEditError,
-    )
   })
 })

@@ -331,16 +331,3 @@ export function getMihomoWebUiSettings(yaml: string): {
       typeof externalUiUrl === 'string' ? externalUiUrl : undefined,
   }
 }
-
-export function configureMihomoWebUi(yaml: string, externalUi: string): string {
-  const name = externalUi.trim()
-  if (!name || name === '.' || name === '..' || !/^[\w.-]+$/.test(name)) {
-    throw new YamlEditError(
-      'external-ui directory must be a simple folder name (letters, digits, dot, underscore or dash)',
-    )
-  }
-  const doc = parseEditableDocument(yaml)
-  doc.set('external-ui', name)
-  if (doc.has('external-ui-url')) doc.delete('external-ui-url')
-  return String(doc)
-}

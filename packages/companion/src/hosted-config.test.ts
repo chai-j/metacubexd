@@ -38,7 +38,6 @@ async function setup(
   options: {
     yaml?: string
     fetchImpl?: (url: URL, init?: RequestInit) => Promise<Response> | Response
-    uiDist?: string
   } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'mcxd-companion-'))
@@ -70,7 +69,6 @@ async function setup(
     api,
     publicBaseUrl: 'http://127.0.0.1:8099',
     fetch: fetchImpl,
-    uiDist: options.uiDist,
   })
   return {
     dir,
@@ -399,18 +397,21 @@ rules:
     })
   })
 
-  it('deploys the bundled UI and configures external-ui with companion token', async () => {
+  it('writes controlBase and token into the existing external-ui config.js only', async () => {
     const uiYaml = `external-ui: ui
 external-ui-url: https://example.test/upstream.tgz
 rules:
   - MATCH,DIRECT
 `
-    const uiRoot = await mkdtemp(join(tmpdir(), 'mcxd-ui-'))
-    dirs.push(uiRoot)
-    const uiDist = join(uiRoot, 'dist-ui')
-    await mkdir(uiDist, { recursive: true })
-    await writeFile(join(uiDist, 'index.html'), '<html>fork-ui</html>', 'utf8')
-    const { dir, configPath, service } = await setup({ yaml: uiYaml, uiDist })
+    const { dir, configPath, service } = await setup({ yaml: uiYaml })
+    const uiDir = join(dir, 'ui')
+    await mkdir(uiDir, { recursive: true })
+    await writeFile(join(uiDir, 'index.html'), '<html>mihomo-ui</html>', 'utf8')
+    await writeFile(
+      join(uiDir, 'config.js'),
+      "window.__METACUBEXD_CONFIG__ = { defaultBackendURL: '', githubToken: '' }\n",
+      'utf8',
+    )
 
     const before = await service.getMihomoWebUiStatus({
       serviceUrl: 'http://127.0.0.1:8099',
@@ -419,36 +420,28 @@ rules:
     expect(before).toMatchObject({
       externalUi: 'ui',
       externalUiUrl: 'https://example.test/upstream.tgz',
-      uiDistAvailable: true,
+      uiDirName: 'ui',
+      configJsPath: join(uiDir, 'config.js'),
+      configJsExists: true,
+      writable: true,
       deployed: false,
     })
 
     const result = await service.configureMihomoWebUi({
-      externalUi: 'ui-fork',
       serviceUrl: 'http://127.0.0.1:8099/',
       token: 'tok-123',
     })
-    expect(result.restartRequired).toBe(true)
-    expect(result.externalUi).toBe('ui-fork')
-    expect(result.externalUiUrl).toBeUndefined()
     expect(result.deployed).toBe(true)
-    const configJs = await readFile(join(dir, 'ui-fork', 'config.js'), 'utf8')
+    expect(result.externalUi).toBe('ui')
+    expect(result.externalUiUrl).toBe('https://example.test/upstream.tgz')
+    const configJs = await readFile(join(uiDir, 'config.js'), 'utf8')
     expect(configJs).toContain(
-      '"controlBase":"http://127.0.0.1:8099/api/control"',
+      '"controlBase": "http://127.0.0.1:8099/api/control"',
     )
-    expect(configJs).toContain('"controlToken":"tok-123"')
-    expect(
-      await readFile(join(dir, 'ui-fork', 'index.html'), 'utf8'),
-    ).toContain('fork-ui')
-    expect(await readFile(configPath, 'utf8')).toContain('external-ui: ui-fork')
-    expect(await readFile(configPath, 'utf8')).not.toContain('external-ui-url')
-
-    await expect(
-      service.configureMihomoWebUi({
-        externalUi: '../escape',
-        serviceUrl: 'http://127.0.0.1:8099',
-        token: 'tok-123',
-      }),
-    ).rejects.toMatchObject({ statusCode: 400 })
+    expect(configJs).toContain('"controlToken": "tok-123"')
+    expect(await readFile(configPath, 'utf8')).toBe(uiYaml)
+    expect(await readFile(join(uiDir, 'index.html'), 'utf8')).toContain(
+      'mihomo-ui',
+    )
   })
 })

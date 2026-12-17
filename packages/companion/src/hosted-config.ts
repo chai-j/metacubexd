@@ -13,10 +13,10 @@ import type {
   RuleInsertPosition,
   RuleProviderInput,
 } from './types'
-import { existsSync } from 'node:fs'
+import { constants, existsSync } from 'node:fs'
 import {
+  access,
   chmod,
-  cp,
   mkdir,
   readdir,
   readFile,
@@ -43,7 +43,6 @@ import {
 import {
   addProxyProvider,
   addRuleProvider,
-  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,
@@ -175,8 +174,6 @@ export interface HostedConfigServiceOptions {
   publicBaseUrl?: string
   subscriptionOptions?: Omit<FetchSubscriptionOptions, 'fetch'>
   maxBackups?: number
-  /** Built static UI directory bundled with the companion installation. */
-  uiDist?: string
 }
 
 export interface MihomoWebUiStatus {
@@ -186,10 +183,13 @@ export interface MihomoWebUiStatus {
   mihomoApiUrl: string
   externalUi?: string
   externalUiUrl?: string
-  uiDistAvailable: boolean
+  uiDirName: string
+  uiDirPath: string
+  configJsPath: string
+  configJsExists: boolean
+  writable: boolean
   uiUrl: string
   deployed: boolean
-  restartRequired?: boolean
 }
 
 function diagnosticKey(diagnostic: ConfigDiagnostic): string {
@@ -258,7 +258,6 @@ export class HostedConfigService {
   private readonly subscriptionOptions: Omit<FetchSubscriptionOptions, 'fetch'>
   private readonly fallbackPublicBaseUrl?: string
   private readonly maxBackups: number
-  private readonly uiDist?: string
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(options: HostedConfigServiceOptions) {
@@ -273,7 +272,6 @@ export class HostedConfigService {
     this.subscriptionOptions = options.subscriptionOptions ?? {}
     this.fallbackPublicBaseUrl = options.publicBaseUrl
     this.maxBackups = options.maxBackups ?? 20
-    this.uiDist = options.uiDist ? resolve(options.uiDist) : undefined
   }
 
   get mihomoApiUrl(): string {
@@ -748,8 +746,53 @@ export class HostedConfigService {
     return stringify({ proxies }, { lineWidth: 0 })
   }
 
-  private hasUiDist(): boolean {
-    return Boolean(this.uiDist && existsSync(join(this.uiDist, 'index.html')))
+  private resolveExternalUiPath(settings: { externalUi?: string }): {
+    uiDirName: string
+    uiDirPath: string
+    configJsPath: string
+  } {
+    const uiDirName = settings.externalUi?.trim() || 'ui'
+    if (
+      uiDirName === '.' ||
+      uiDirName === '..' ||
+      !/^[\w.-]+$/.test(uiDirName)
+    ) {
+      throw new HostedConfigError(
+        `invalid external-ui directory in config.yaml: ${uiDirName}`,
+      )
+    }
+    const uiDirPath = resolve(this.homeDir, uiDirName)
+    if (!uiDirPath.startsWith(`${resolve(this.homeDir)}${sep}`)) {
+      throw new HostedConfigError('external-ui directory escapes mihomo home')
+    }
+    return {
+      uiDirName,
+      uiDirPath,
+      configJsPath: join(uiDirPath, 'config.js'),
+    }
+  }
+
+  private async canWriteConfigJs(
+    uiDirPath: string,
+    configJsPath: string,
+  ): Promise<boolean> {
+    try {
+      if (!existsSync(uiDirPath)) return false
+      try {
+        await access(uiDirPath, constants.W_OK)
+        return true
+      } catch {
+        // The directory may still be read-only while the existing file is
+        // itself writable.
+      }
+      if (existsSync(configJsPath)) {
+        await access(configJsPath, constants.W_OK)
+        return true
+      }
+      return false
+    } catch {
+      return false
+    }
   }
 
   async getMihomoWebUiStatus(input: {
@@ -759,85 +802,83 @@ export class HostedConfigService {
     const raw = await this.readRaw()
     const settings = getMihomoWebUiSettings(raw)
     const serviceUrl = input.serviceUrl.replace(/\/+$/, '')
-    let deployed = false
-    if (
-      settings.externalUi &&
-      /^[\w.-]+$/.test(settings.externalUi) &&
-      settings.externalUi !== '.' &&
-      settings.externalUi !== '..'
-    ) {
-      try {
-        const configJs = await readFile(
-          join(this.homeDir, settings.externalUi, 'config.js'),
-          'utf8',
-        )
-        deployed =
-          configJs.includes('controlBase') &&
-          configJs.includes(`${serviceUrl}/api/control`)
-      } catch {
-        deployed = false
-      }
+    const { uiDirName, uiDirPath, configJsPath } =
+      this.resolveExternalUiPath(settings)
+    const configJsExists = existsSync(configJsPath)
+    let configJsContent = ''
+    try {
+      if (configJsExists) configJsContent = await readFile(configJsPath, 'utf8')
+    } catch {
+      configJsContent = ''
     }
+    const controlBase = `${serviceUrl}/api/control`
+    const deployed =
+      configJsContent.includes('controlBase') &&
+      configJsContent.includes(controlBase) &&
+      (!input.token || configJsContent.includes(input.token))
     return {
       serviceUrl,
-      controlBase: `${serviceUrl}/api/control`,
+      controlBase,
       token: input.token,
       mihomoApiUrl: this.api.baseUrl,
       externalUi: settings.externalUi,
       externalUiUrl: settings.externalUiUrl,
-      uiDistAvailable: this.hasUiDist(),
+      uiDirName,
+      uiDirPath,
+      configJsPath,
+      configJsExists,
+      writable: await this.canWriteConfigJs(uiDirPath, configJsPath),
       uiUrl: `${this.api.baseUrl}/ui/`,
       deployed,
     }
   }
 
   async configureMihomoWebUi(input: {
-    externalUi: string
     serviceUrl: string
     token: string
-  }): Promise<MihomoWebUiStatus & { kernel: HostedKernelState }> {
-    const externalUi = input.externalUi.trim()
-    if (
-      !externalUi ||
-      externalUi === '.' ||
-      externalUi === '..' ||
-      !/^[\w.-]+$/.test(externalUi)
-    ) {
-      throw new HostedConfigError(
-        'external-ui must be a simple directory name (letters, digits, dot, underscore or dash)',
-      )
-    }
-    if (!this.uiDist || !this.hasUiDist()) {
-      throw new HostedConfigError(
-        'built WebUI files are not available in this companion installation',
-        500,
-      )
-    }
+  }): Promise<MihomoWebUiStatus> {
+    const raw = await this.readRaw()
+    const settings = getMihomoWebUiSettings(raw)
     const serviceUrl = input.serviceUrl.replace(/\/+$/, '')
-    const targetDir = resolve(this.homeDir, externalUi)
-    if (!targetDir.startsWith(`${resolve(this.homeDir)}${sep}`)) {
-      throw new HostedConfigError('external-ui directory escapes mihomo home')
+    const { uiDirPath, configJsPath } = this.resolveExternalUiPath(settings)
+    if (!existsSync(uiDirPath)) {
+      throw new HostedConfigError(
+        `external-ui directory does not exist: ${uiDirPath}`,
+        400,
+      )
     }
-    await cp(this.uiDist, targetDir, { recursive: true, force: true })
     const runtimeConfig = {
       defaultBackendURL: this.api.baseUrl,
       controlBase: `${serviceUrl}/api/control`,
       controlToken: input.token,
     }
-    await writeFile(
-      join(targetDir, 'config.js'),
-      `window.__METACUBEXD_CONFIG__ = ${JSON.stringify(runtimeConfig)}\n`,
-      'utf8',
+    const content = `window.__METACUBEXD_CONFIG__ = ${JSON.stringify(runtimeConfig, null, 2)}\n`
+    const tempPath = join(
+      uiDirPath,
+      `.config.js.${process.pid}.${++tempCounter}.tmp`,
     )
-    const result = await this.mutateConfig((yaml) => ({
-      yaml: configureMihomoWebUi(yaml, externalUi),
-      result: {},
-    }))
-    const status = await this.getMihomoWebUiStatus({
+    try {
+      await writeFile(tempPath, content, { mode: 0o644 })
+      await rename(tempPath, configJsPath)
+    } catch {
+      await rm(tempPath, { force: true }).catch(() => {})
+      try {
+        await writeFile(configJsPath, content, 'utf8')
+      } catch (fallbackError) {
+        const detail =
+          fallbackError instanceof Error
+            ? fallbackError.message
+            : String(fallbackError)
+        throw new HostedConfigError(
+          `unable to write ${configJsPath}: ${detail}. Make the mihomo UI directory writable by the companion user (for example: sudo chown -R $(whoami) "${uiDirPath}").`,
+          403,
+        )
+      }
+    }
+    return this.getMihomoWebUiStatus({
       serviceUrl,
       token: input.token,
     })
-    return { ...status, restartRequired: true, kernel: result.kernel }
   }
 
   async deleteProxyProvider(

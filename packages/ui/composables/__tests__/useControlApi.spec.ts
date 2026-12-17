@@ -241,10 +241,10 @@ describe('composables/useControlApi methods', () => {
     expect(get).toHaveBeenCalledWith('hosted/routing')
     await api.getHostedMihomoWebUi()
     expect(get).toHaveBeenCalledWith('hosted/mihomo-webui')
-    await api.configureHostedMihomoWebUi('ui-fork')
+    await api.configureHostedMihomoWebUi()
     expect(post).toHaveBeenCalledWith(
       'hosted/mihomo-webui',
-      expect.objectContaining({ json: { externalUi: 'ui-fork' } }),
+      expect.objectContaining({ json: {} }),
     )
   })
 

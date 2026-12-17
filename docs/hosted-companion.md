@@ -14,7 +14,7 @@
   - 删除提供者；如果仍被规则引用，会提示并可选同时删除引用规则。
   - 对 `inline` 提供者可编辑 payload（增删条目）。
 - **连接 → 添加为规则**：点击任意连接打开详情，点击“添加为规则”，按连接的主机/目标 IP/进程/端口/网络预填规则，可改类型、策略和插入位置（默认 `MATCH` 之前）。
-- **配置 → mihomo WebUI 接入**：在配置页直接查看伴侣服务地址、控制 Token（可显示/复制），一键把 UI 部署到 mihomo 的 `external-ui` 目录、生成带 `controlBase`/`controlToken` 的 `config.js`，并把 `config.yaml` 的 `external-ui` 指向该目录（同时移除 `external-ui-url`）。
+- **配置 → mihomo WebUI 接入**：在配置页直接查看伴侣服务地址、控制 Token（可显示/复制），一键把 `controlBase` 和 `controlToken` 写入当前 `external-ui` 目录的 `config.js`；不会修改 `config.yaml`，也不需要重启 mihomo。
 
 ## 构建与启动
 
@@ -34,20 +34,19 @@ MIHOMO_CONFIG=/opt/homebrew/etc/mihomo/config.yaml PORT=8099 node apps/server/.o
 
 ### 通过 mihomo 的 WebUI 访问（`http://127.0.0.1:9090/ui/`）
 
-伴侣也可以在后台运行 API，同时让 mihomo 继续托管静态 WebUI。把静态 UI 部署到 mihomo 工作目录并写入 `config.js`：
+保持 mihomo 现有的 `external-ui: ui` 和 `external-ui-url` 配置不变即可（mihomo 会照常把静态 UI 下载到 `ui` 目录）。打开伴侣的配置页（`http://127.0.0.1:8099/#/config`），在 **mihomo WebUI 接入** 卡片里点击 **写入 config.js**：
+
+- 只把 `controlBase` 和 `controlToken` 写入当前 `external-ui` 目录下的 `config.js`
+- 不修改 `config.yaml`
+- 不需要重启 mihomo，刷新 `http://127.0.0.1:9090/ui/` 即可生效（如浏览器有旧 PWA 缓存请强制刷新）
+
+如果卡片提示目录不可写，按卡片提示执行一次（mihomo 以 root 运行时下载的 `ui` 目录通常属于 root）：
 
 ```bash
-pnpm setup:webui --dir /opt/homebrew/etc/mihomo/ui-fork
+sudo chown -R $(whoami) /opt/homebrew/etc/mihomo/ui
 ```
 
-脚本会复制构建产物、生成带 `controlBase` / `controlToken` 的 `config.js`，并打印需要写入 `config.yaml` 的配置：
-
-```yaml
-external-ui: ui-fork
-# external-ui-url 需要注释掉，避免启动时被官方 UI 覆盖
-```
-
-然后重启 mihomo，访问 `http://127.0.0.1:9090/ui/`。伴侣服务仍需要保持运行（例如用 Homebrew services 常驻），只是不再需要打开 8099 的页面。浏览器从 9090 跨域请求 8099 的 `/api/control` 已支持 CORS 预检与 token 鉴权。
+之后伴侣服务（例如 `brew services` 常驻）保持运行，浏览器从 9090 跨域请求 8099 的 `/api/control` 即可使用全部功能。
 
 ### Homebrew 服务
 
@@ -65,11 +64,7 @@ brew services start metacubexd-companion
 metacubexd-companion info
 ```
 
-安装后可以用下面的命令把 WebUI 部署到 mihomo 的 `external-ui` 目录（也可以直接在配置页的“mihomo WebUI 接入”卡片中操作）：
-
-```bash
-metacubexd-companion-setup-webui --dir /opt/homebrew/etc/mihomo/ui-fork
-```
+要启用 mihomo WebUI 的配置编辑功能，打开 `http://127.0.0.1:8099` 的配置页，使用“mihomo WebUI 接入”卡片的 **写入 config.js** 即可（只更新当前 `external-ui` 目录的 `config.js`）。
 
 Homebrew 的 `brew services start/restart` 不支持自定义命令输出；服务地址也会写入 `brew info` 的 caveats 和服务日志 `/opt/homebrew/var/log/metacubexd-companion.log`，需要查看完整地址/Token 时运行 `metacubexd-companion info`。
 

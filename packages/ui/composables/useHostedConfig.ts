@@ -36,10 +36,8 @@ export function useHostedConfig() {
   const getMihomoWebUi = (): Promise<HostedMihomoWebUiStatus> =>
     api.getHostedMihomoWebUi()
 
-  const configureMihomoWebUi = (
-    externalUi: string,
-  ): Promise<HostedMihomoWebUiStatus> =>
-    api.configureHostedMihomoWebUi(externalUi)
+  const configureMihomoWebUi = (): Promise<HostedMihomoWebUiStatus> =>
+    api.configureHostedMihomoWebUi()
 
   const addRule = (body: {
     rule: string

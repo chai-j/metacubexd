@@ -61,7 +61,6 @@ export type {
 export {
   addProxyProvider,
   addRuleProvider,
-  configureMihomoWebUi,
   deleteProxyProvider,
   deleteRuleProvider,
   findProxyProviderGroupReferences,

@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
 import {
   createHostedControlApp,
   createMihomoValidator,
@@ -35,37 +34,6 @@ function findMihomoBinary(configured: string): string | undefined {
   return candidates.find((candidate) => existsSync(candidate))
 }
 
-function findUiDist(): string | undefined {
-  const candidates = new Set<string>()
-  if (process.env.UI_DIST) candidates.add(resolve(process.env.UI_DIST))
-  // Nitro rewrites import.meta.url to file:///_entry.js inside bundled server
-  // code, so resolve relative to the actual server entry argv[1] as well.
-  const entry = process.argv[1]
-  if (entry) {
-    const serverDir = dirname(resolve(entry))
-    candidates.add(resolve(serverDir, '../public'))
-    candidates.add(resolve(serverDir, '../packages/ui/.output/public'))
-  }
-  for (const relativePath of [
-    '../../../public',
-    '../../../packages/ui/.output/public',
-  ]) {
-    try {
-      candidates.add(
-        resolve(fileURLToPath(new URL(relativePath, import.meta.url))),
-      )
-    } catch {
-      // import.meta.url unavailable in some bundles
-    }
-  }
-  candidates.add(resolve(process.cwd(), 'packages/ui/.output/public'))
-  candidates.add(resolve(process.cwd(), 'apps/server/.output/public'))
-  for (const candidate of candidates) {
-    if (existsSync(join(candidate, 'index.html'))) return candidate
-  }
-  return undefined
-}
-
 export function getHostedRuntime(): HostedRuntime {
   if (runtime) return runtime
   const env = serverEnv()
@@ -95,7 +63,6 @@ export function getHostedRuntime(): HostedRuntime {
     backupDir: env.hostedBackupDir || undefined,
     validateCandidate,
     publicBaseUrl: env.hostedPublicBaseUrl || undefined,
-    uiDist: findUiDist(),
   })
   const app = createHostedControlApp({
     service,
