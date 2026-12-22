@@ -821,5 +821,6 @@
   "mihomoWebUiApplyHintSimple": "Saving validates the connection and writes the current ui/config.js automatically.",
   "mihomoWebUiConnectedBadge": "Connected",
   "mihomoWebUiDisconnectedBadge": "Not connected",
-  "mihomoWebUiWriteFailed": "Connected, but writing config.js failed"
+  "mihomoWebUiWriteFailed": "Connected, but writing config.js failed",
+  "showHiddenProxies": "Show hidden proxy groups"
 }

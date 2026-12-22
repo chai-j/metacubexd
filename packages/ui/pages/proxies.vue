@@ -12,6 +12,8 @@ import {
   IconChevronsDown,
   IconChevronsUp,
   IconEdit,
+  IconEye,
+  IconEyeOff,
   IconGlobe,
   IconPlus,
   IconReload,
@@ -258,7 +260,9 @@ const autoSwitchAfterTest = (proxyGroups: ProxyType[]) => {
 }
 
 const renderProxies = computed(() =>
-  proxiesStore.proxies.filter((proxy) => !proxy.hidden),
+  proxiesStore.proxies.filter(
+    (proxy) => configStore.showHiddenProxies || !proxy.hidden,
+  ),
 )
 
 // Whether any rendered proxy group is currently expanded. Drives the
@@ -571,6 +575,25 @@ const isMasterMode = computed(
           @click="connectivityModal?.open()"
         >
           <IconActivity :size="18" />
+        </Button>
+      </div>
+
+      <!-- Show Hidden Proxy Groups Toggle -->
+      <div v-if="activeTab === 'proxies'">
+        <Button
+          class="flex h-9 w-9 items-center justify-center rounded-[0.625rem] border transition-all duration-200"
+          :class="
+            configStore.showHiddenProxies
+              ? 'border-primary/30 bg-primary/15 text-primary'
+              : 'border-base-content/10 bg-base-200/80 text-base-content/70 hover:border-primary/30 hover:bg-primary/15 hover:text-primary'
+          "
+          :title="t('showHiddenProxies')"
+          @click="
+            configStore.showHiddenProxies = !configStore.showHiddenProxies
+          "
+        >
+          <IconEyeOff v-if="configStore.showHiddenProxies" :size="18" />
+          <IconEye v-else :size="18" />
         </Button>
       </div>
 
@@ -978,6 +1001,19 @@ const isMasterMode = computed(
           <div class="flex w-full justify-center">
             <input
               v-model="configStore.hideUnAvailableProxies"
+              class="toggle toggle-primary"
+              type="checkbox"
+            />
+          </div>
+        </div>
+
+        <div>
+          <ConfigTitle with-divider>
+            {{ t('showHiddenProxies') }}
+          </ConfigTitle>
+          <div class="flex w-full justify-center">
+            <input
+              v-model="configStore.showHiddenProxies"
               class="toggle toggle-primary"
               type="checkbox"
             />

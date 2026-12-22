@@ -821,5 +821,6 @@
   "mihomoWebUiApplyHintSimple": "保存时会验证连接，并自动写入当前 ui/config.js。",
   "mihomoWebUiConnectedBadge": "已连接",
   "mihomoWebUiDisconnectedBadge": "未连接",
-  "mihomoWebUiWriteFailed": "已连接，但写入 config.js 失败"
+  "mihomoWebUiWriteFailed": "已连接，但写入 config.js 失败",
+  "showHiddenProxies": "显示隐藏代理组"
 }

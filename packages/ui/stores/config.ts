@@ -68,6 +68,7 @@ export const useConfigStore = defineStore('config', () => {
     'proxiesCardSize',
     PROXIES_CARD_SIZE.COMFORTABLE,
   )
+  const showHiddenProxies = useLocalStorage('showHiddenProxies', false)
   const hideUnAvailableProxies = useLocalStorage(
     'hideUnAvailableProxies',
     false,
@@ -325,6 +326,7 @@ export const useConfigStore = defineStore('config', () => {
     renderProxiesInTwoColumns.value = true
     proxiesCardSize.value = PROXIES_CARD_SIZE.COMFORTABLE
     hideUnAvailableProxies.value = false
+    showHiddenProxies.value = false
     urlForLatencyTest.value = 'https://www.gstatic.com/generate_204'
     latencyTestUrlSource.value = 'core'
     autoCloseConns.value = true
@@ -373,6 +375,7 @@ export const useConfigStore = defineStore('config', () => {
     renderProxiesInTwoColumns,
     proxiesCardSize,
     hideUnAvailableProxies,
+    showHiddenProxies,
     urlForLatencyTest,
     latencyTestUrlSource,
     resolveLatencyTestUrl,
