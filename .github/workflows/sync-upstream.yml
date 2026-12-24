@@ -23,6 +23,12 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: latest
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -49,6 +55,19 @@ jobs:
             echo "status=merged" >> "$GITHUB_OUTPUT"
             echo "Merged upstream ${upstream_sha}: $(git log -1 --pretty=%s upstream/main)"
           else
+            conflict_files="$(git diff --name-only --diff-filter=U | sort)"
+            # Dependency bumps from upstream commonly conflict only in the lockfile.
+            # Regenerate it from the merged manifests instead of requiring manual work.
+            if [ "${conflict_files}" = "pnpm-lock.yaml" ]; then
+              echo "Only pnpm-lock.yaml conflicted; regenerating from merged manifests..."
+              git checkout --theirs pnpm-lock.yaml
+              if pnpm install --lockfile-only --ignore-scripts && git add pnpm-lock.yaml && git commit --no-edit; then
+                echo "status=merged" >> "$GITHUB_OUTPUT"
+                echo "Merged upstream ${upstream_sha} (auto-resolved pnpm-lock.yaml): $(git log -1 --pretty=%s upstream/main)"
+                exit 0
+              fi
+              echo "Lockfile regeneration failed; treating as an unresolved conflict."
+            fi
             echo "status=conflict" >> "$GITHUB_OUTPUT"
             git diff --name-only --diff-filter=U | sort > /tmp/conflict-files.txt
             echo "Conflict files:"
@@ -62,6 +81,7 @@ jobs:
 
       - name: Open or update conflict issue
         if: steps.merge.outputs.status == 'conflict'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -70,6 +90,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ "$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues // false' 2>/dev/null || echo false)" != "true" ]; then
+            echo "::warning::Repository issues are disabled; skipping conflict issue. Enable Issues or configure SMTP secrets for conflict notifications."
+            exit 0
+          fi
           files_body="$(sed 's/^/  - /' /tmp/conflict-files.txt)"
           body="$(cat <<EOF
           自动合并上游 MetaCubeX/metacubexd:main 时发生冲突，需要手动处理。
@@ -109,7 +133,7 @@ jobs:
         run: |
           if [ -z "${SMTP_HOST:-}" ] || [ -z "${NOTIFY_EMAIL:-}" ]; then
             echo "SMTP secrets are not configured; skipping direct email."
-            echo "The conflict issue is assigned to @chai-j and mentions it; configure SMTP_HOST/SMTP_USER/SMTP_PASS/NOTIFY_EMAIL repo secrets for direct email."
+            echo "Configure SMTP_HOST/SMTP_USER/SMTP_PASS/NOTIFY_EMAIL repo secrets for direct conflict email (or enable Issues for issue notifications)."
             exit 0
           fi
           python3 - <<'PY'
